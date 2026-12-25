@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <!-- Define a codificação, a adaptação para celulares e os metadados da página. -->
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#008080">
+  <meta name="description" content="Descubra passeios de ecoturismo, praias e experiências locais em Maragogi, Japaratinga e São Miguel dos Milagres com a Aratur.">
+  <meta name="robots" content="index, follow">
+  <title>Aratur Ecoturismo | Passeios em Maragogi e Japaratinga</title>
+  <link rel="canonical" href="https://araturpasseios.com.br/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Aratur Ecoturismo">
+  <meta property="og:title" content="Aratur Ecoturismo | Passeios em Maragogi e Japaratinga">
+  <meta property="og:description" content="Descubra passeios de ecoturismo, praias e experiências locais em Maragogi, Japaratinga e São Miguel dos Milagres.">
+  <meta property="og:url" content="https://araturpasseios.com.br/">
+  <meta property="og:image" content="https://araturpasseios.com.br/img/fotoprincipal.jpg">
+  <meta property="og:image:alt" content="Praia no litoral de Alagoas, cenário das experiências da Aratur Ecoturismo">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Aratur Ecoturismo | Passeios em Maragogi e Japaratinga">
+  <meta name="twitter:description" content="Descubra passeios de ecoturismo, praias e experiências locais em Maragogi, Japaratinga e São Miguel dos Milagres.">
+  <meta name="twitter:image" content="https://araturpasseios.com.br/img/fotoprincipal.jpg">
+
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "TravelAgency",
+      "name": "Aratur Ecoturismo",
+      "url": "https://araturpasseios.com.br/",
+      "logo": "https://araturpasseios.com.br/img/Aratur%20ecoturismo%20LOGO.svg",
+      "image": "https://araturpasseios.com.br/img/fotoprincipal.jpg",
+      "description": "Passeios de ecoturismo e experiências locais em Maragogi, Japaratinga e São Miguel dos Milagres.",
+      "areaServed": [
+        { "@type": "City", "name": "Maragogi" },
+        { "@type": "City", "name": "Japaratinga" },
+        { "@type": "City", "name": "São Miguel dos Milagres" }
+      ],
+      "sameAs": [
+        "https://www.instagram.com/aratur_ecoturismo/"
+      ],
+      "contactPoint": {
+        "@type": "ContactPoint",
+        "contactType": "Atendimento ao cliente",
+        "email": "passeiosaraturecoturismo@gmail.com",
+        "availableLanguage": "Portuguese"
+      }
+    }
+  </script>
+
+  <!-- Ícone exibido na aba do navegador. -->
+  <link rel="icon" type="image/svg+xml" href="img/Aratur ecoturismo LOGO.svg">
+  <link rel="apple-touch-icon" href="img/Aratur ecoturismo LOGO.svg">
+
+  <!-- Carrega as fontes visuais e a folha de estilos do projeto. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=20261225-0042">
+  <script type="module" src="script.js?v=20261225-0042"></script>
+</head>
+<body>
+  <!-- Revelação da marca exibida na primeira abertura da página nesta sessão. -->
+  <div class="opening-screen" id="opening-screen" role="dialog" aria-label="Apresentação da Aratur Ecoturismo" aria-modal="true">
+    <div class="opening-content">
+      <div class="opening-mark" aria-hidden="true">
+        <span class="opening-ring"></span>
+        <img src="img/Aratur ecoturismo LOGO.svg" alt="">
+      </div>
+      <div class="opening-brand">
+        <strong>Aratur</strong>
+        <span>Ecoturismo</span>
+      </div>
+      <p>Viaje com a natureza</p>
+      <div class="opening-progress" aria-hidden="true"><span></span></div>
+      <button class="opening-skip" id="opening-skip" type="button">Pular abertura</button>
+    </div>
+  </div>
+
+  <!-- Cabeçalho fixo com navegação principal e acesso ao painel da equipe. -->
+  <header class="topbar">
+    <nav class="nav wrap" aria-label="Navegação principal">
+      <a class="brand" href="#inicio" aria-label="Aratur Ecoturismo, página inicial">
+        <img class="brand-logo" src="img/Aratur ecoturismo LOGO.svg" alt="">
+        <span class="brand-name"><strong>Aratur</strong><small>Ecoturismo</small></span>
+      </a>
+      <button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false">☰</button>
+      <div class="nav-links" id="nav-links">
+        <a href="#quem-somos">Quem somos</a>
+        <a href="#passeios">Passeios</a>
+        <a href="#como-funciona">Como funciona</a>
+        <a href="#contatos">Contatos</a>
+      </div>
+      <a class="nav-cta" href="#passeios">Ver experiências <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Apresentação da empresa e filtros para encontrar experiências. -->
+    <section class="hero" id="inicio">
+      <div class="hero-content wrap">
+        <span class="eyebrow">Descubra o melhor do litoral</span>
+        <h1>Seu próximo passeio<br><span>começa por aqui.</span></h1>
+        <p>Experiências locais, atendimento próximo e reservas sem complicação em Japaratinga e região.</p>
+        <a class="button button-light" href="#passeios">Explorar passeios <span aria-hidden="true">↓</span></a>
+        <form class="search-panel" id="experience-search">
+          <label class="field">
+            <span>Destino</span>
+            <select id="destination-select" name="destination">
+              <option value="all">Todos os destinos</option>
+              <option value="maragogi">Maragogi</option>
+              <option value="japaratinga">Japaratinga</option>
+              <option value="sao-miguel">São Miguel dos Milagres</option>
+              <option value="outros">Outros</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Tipo de experiência</span>
+            <select id="category-select" name="category">
+              <option value="all">Todas as experiências</option>
+              <option value="mar">Mar e piscinas naturais</option>
+              <option value="aventura">Aventura</option>
+              <option value="cultura">Cultura e natureza</option>
+            </select>
+          </label>
+          <button class="button" type="submit">Buscar passeios</button>
+        </form>
+        <p class="feedback" id="search-feedback" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- Catálogo preenchido pelo JavaScript com passeios, preços e ações. -->
+    <section class="section experiences" id="passeios">
+      <div class="wrap">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">Experiências selecionadas</span>
+            <h2>Viva a região como quem é daqui.</h2>
+            <p>Escolha seu passeio, consulte os detalhes e fale com nossa equipe para confirmar a disponibilidade.</p>
+          </div>
+          <span class="catalog-count" id="catalog-count" aria-live="polite"></span>
+        </div>
+        <div class="experience-grid" id="experience-grid" aria-live="polite"></div>
+        <p class="form-status" id="catalog-status" role="status" aria-live="polite"></p>
+        <p class="empty-state" id="empty-results" hidden>Nenhuma experiência encontrada com esses filtros. Tente outra combinação.</p>
+      </div>
+    </section>
+
+    <!-- Explica a entrada de reserva, o sinal inicial e a confirmação pela equipe. -->
+    <section class="how-section section" id="como-funciona">
+      <div class="wrap how-layout">
+        <div>
+          <span class="eyebrow">Reserva simples e transparente</span>
+          <h2>Do primeiro contato ao passeio, com tudo combinado.</h2>
+          <p>Escolha uma experiência e envie seus dados. A equipe confirma a disponibilidade e orienta os próximos passos pelo WhatsApp.</p>
+          <p class="partner-note">Alguns passeios são operados por empresas parceiras, selecionadas pela Aratur Ecoturismo. O operador responsável é informado na confirmação da reserva. Nossa equipe está disponível para atendimento antes, durante e depois do passeio pelo <a href="https://wa.me/5582993130912" target="_blank" rel="noopener noreferrer">WhatsApp (82) 99313-0912</a> ou pelo <a href="mailto:passeiosaraturecoturismo@gmail.com">e-mail passeiosaraturecoturismo@gmail.com</a>.</p>
+        </div>
+        <div class="steps">
+          <article class="how-step"><span>01</span><div><h3>Escolha seu passeio</h3><p>Confira a descrição, o destino e o preço por pessoa.</p></div></article>
+          <article class="how-step"><span>02</span><div><h3>Envie uma solicitação</h3><p>Informe a data e a quantidade de participantes. A solicitação não confirma disponibilidade automaticamente.</p></div></article>
+          <article class="how-step"><span>03</span><div><h3>Confirme com a equipe</h3><p>Após a confirmação, o sinal previsto é de 30% do valor total. Combine o pagamento diretamente com o atendimento.</p></div></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section about-section" id="quem-somos">
+      <img class="about-watermark" src="img/Aratur ecoturismo LOGO.svg" alt="" aria-hidden="true">
+      <div class="wrap">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">Quem somos</span>
+            <h2>Aratur Ecoturismo</h2>
+          </div>
+        </div>
+        <div class="about-copy">
+          <p>Na Aratur, acreditamos que a melhor forma de conhecer um lugar é com respeito, curiosidade e os pés na terra. Somos uma empresa de ecoturismo dedicada a conectar pessoas à natureza por meio de experiências autênticas, seguras e responsáveis.</p>
+          <p>Nossos roteiros levam você a trilhas, cachoeiras, rios, praias preservadas e comunidades locais, sempre com guias qualificados que conhecem cada detalhe do caminho. Em grupos pequenos, valorizamos a observação da fauna e da flora, a história de cada região e o contato genuíno com quem vive e protege esses territórios.</p>
+          <p>Cada passeio é pensado para gerar o menor impacto possível: trabalhamos com práticas de turismo sustentável, orientamos os visitantes sobre conservação ambiental e priorizamos parcerias com a economia local, para que o turismo seja também uma fonte de renda e de valorização das comunidades.</p>
+          <p>Seja para quem busca aventura, descanso ou uma pausa da rotina, a Aratur oferece experiências que ficam na memória e deixam a natureza como a encontramos: viva.</p>
+          <p class="about-tagline">Aratur: viaje com a natureza, não contra ela.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Canais oficiais para tirar dúvidas e acompanhar novidades da empresa. -->
+    <section class="section contact-section" id="contatos">
+      <div class="wrap">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">Fale conosco</span>
+            <h2>Vamos planejar sua próxima experiência.</h2>
+            <p>Escolha o canal de sua preferência para falar com a equipe da Aratur Ecoturismo.</p>
+          </div>
+        </div>
+        <div class="contact-grid">
+          <a class="contact-card" href="mailto:passeiosaraturecoturismo@gmail.com">
+            <span class="contact-icon" aria-hidden="true">@</span>
+            <span>
+              <small>E-mail</small>
+              <strong>passeiosaraturecoturismo@gmail.com</strong>
+              <em>Envie uma mensagem</em>
+            </span>
+          </a>
+          <a class="contact-card" href="https://www.instagram.com/aratur_ecoturismo/?utm_source=ig_web_button_share_sheet" target="_blank" rel="noopener noreferrer">
+            <span class="contact-icon contact-icon-instagram" aria-hidden="true">
+              <svg viewBox="0 0 24 24" role="img">
+                <rect x="3" y="3" width="18" height="18" rx="5"></rect>
+                <circle cx="12" cy="12" r="4"></circle>
+                <circle class="instagram-dot" cx="17.4" cy="6.6" r="1"></circle>
+              </svg>
+            </span>
+            <span>
+              <small>Instagram</small>
+              <strong>@aratur_ecoturismo</strong>
+              <em>Acompanhe nosso perfil</em>
+            </span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Painel administrativo conectado ao Firebase Authentication e Cloud Firestore. -->
+    <section class="section staff-section" id="painel" tabindex="-1" hidden>
+      <div class="wrap">
+        <div class="owner-panel-toolbar">
+          <button class="button button-secondary" id="close-owner-area" type="button">Voltar ao site</button>
+        </div>
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">Área do proprietário</span>
+            <h2>Organize os passeios.</h2>
+            <p>Gerencie o catálogo com acesso restrito à equipe autorizada.</p>
+          </div>
+          <span class="demo-badge" id="firebase-connection-status">Conectando ao Firebase...</span>
+        </div>
+
+        <p class="form-status" id="panel-feedback" role="status" aria-live="polite"></p>
+
+        <!-- Administração para gerenciar passeios. -->
+        <section class="panel-content" id="panel-management" role="tabpanel" aria-labelledby="tab-management">
+          <div class="management-grid">
+            <form class="admin-form" id="tour-form">
+              <h3 id="tour-form-title">Cadastrar passeio</h3>
+              <input type="hidden" id="tour-id">
+              <label>Nome do passeio<input id="tour-name" name="name" required maxlength="70"></label>
+              <label>Destino
+                <select id="tour-destination" name="destination" required>
+                  <option value="">Selecione o destino</option>
+                  <option value="maragogi">Maragogi</option>
+                  <option value="japaratinga">Japaratinga</option>
+                  <option value="sao-miguel">São Miguel dos Milagres</option>
+                  <option value="outros">Outros</option>
+                </select>
+              </label>
+              <label>Categoria do passeio
+                <select id="tour-category" name="category" required>
+                  <option value="mar">Mar e piscinas naturais</option>
+                  <option value="aventura">Aventura</option>
+                  <option value="cultura">Cultura e natureza</option>
+                </select>
+              </label>
+              <label>Preço por pessoa (R$)<input id="tour-price" name="price" type="number" min="1" step="0.01" required></label>
+              <label>Duração<input id="tour-duration" name="duration" required maxlength="100" placeholder="Aproximadamente 2h30"></label>
+              <label>Descrição<textarea id="tour-description" name="description" rows="3" required maxlength="240"></textarea></label>
+              <label>Imagens (até 3, 250 KB cada)<input id="tour-image" name="images" type="file" accept="image/*" multiple></label>
+              <label>Descrição da imagem<input id="tour-image-alt" name="imageAlt" maxlength="120" placeholder="Descrição acessível da fotografia"></label>
+              <div class="form-actions"><button class="button" type="submit">Salvar passeio</button><button class="button button-quiet" id="cancel-tour-edit" type="button" hidden>Cancelar edição</button></div>
+            </form>
+          </div>
+          <div class="panel-heading tours-heading">
+            <div><h3>Passeios cadastrados</h3><p>Cadastros e alterações são publicados no catálogo compartilhado.</p></div>
+            <button class="button" id="new-tour-button" type="button">Cadastrar novo passeio</button>
+          </div>
+          <div class="managed-tours" id="managed-tours"></div>
+        </section>
+
+        <div class="owner-panel-toolbar">
+          <button class="button button-secondary" id="sign-out" type="button">Sair da conta</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Rodapé com atalhos para as principais áreas do site. -->
+  <footer>
+    <div class="wrap footer-row">
+      <a class="brand footer-brand" href="#inicio" aria-label="Aratur Ecoturismo, página inicial"><img class="brand-logo" src="img/Aratur ecoturismo LOGO.svg" alt=""><span class="brand-name"><strong>Aratur</strong><small>Ecoturismo</small></span></a>
+      <span>Experiências locais em Japaratinga e região.</span>
+      <a href="#painel" data-owner-access>Área do proprietário</a>
+    </div>
+  </footer>
+
+  <!-- Janela acessível para detalhes de passeio e preenchimento de reserva. -->
+  <dialog class="dialog" id="booking-dialog" aria-labelledby="dialog-title">
+    <form class="dialog-card" id="booking-form">
+      <button class="dialog-close" id="close-dialog" type="button" aria-label="Fechar janela">×</button>
+      <span class="eyebrow" id="dialog-eyebrow">Solicitação de reserva</span>
+      <h2 id="dialog-title">Reserve sua experiência</h2>
+      <p class="dialog-tour" id="dialog-tour"></p>
+      <div class="dialog-tour-details" id="dialog-tour-details" hidden>
+        <div class="dialog-gallery">
+          <div class="dialog-gallery-main">
+            <img id="dialog-tour-image" src="" alt="">
+            <button class="dialog-gallery-nav dialog-gallery-prev" id="dialog-gallery-prev" type="button" aria-label="Imagem anterior">‹</button>
+            <button class="dialog-gallery-nav dialog-gallery-next" id="dialog-gallery-next" type="button" aria-label="Próxima imagem">›</button>
+            <button class="dialog-gallery-expand" id="dialog-gallery-expand" type="button" aria-label="Ampliar imagem">⛶</button>
+          </div>
+          <div class="dialog-gallery-thumbnails" id="dialog-gallery-thumbnails"></div>
+        </div>
+        <div class="dialog-description-wrap">
+          <span>Sobre o passeio</span>
+          <p id="dialog-tour-description"></p>
+        </div>
+      </div>
+      <div class="dialog-tour-facts" id="dialog-tour-facts" hidden>
+        <div class="dialog-fact"><span>Destino</span><strong id="dialog-tour-destination"></strong></div>
+        <div class="dialog-fact"><span>Duração</span><strong id="dialog-tour-duration"></strong></div>
+        <div class="dialog-fact"><span>Categoria</span><strong id="dialog-tour-category"></strong></div>
+        <div class="dialog-fact dialog-fact-price"><span>Valor por pessoa</span><strong id="dialog-tour-price"></strong></div>
+      </div>
+      <input id="booking-tour-id" type="hidden">
+      <div class="form-grid">
+        <label>Seu nome<input id="customer-name" name="customerName" autocomplete="name" required maxlength="100"></label>
+        <label>Data desejada (dd/mm/aaaa)<input id="booking-date" name="date" type="text" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off" pattern="\d{2}/\d{2}/\d{4}" title="Informe a data no formato dd/mm/aaaa" required></label>
+        <label>Quantidade de pessoas<input id="booking-guests" name="guests" type="number" min="1" max="30" value="1" required></label>
+      </div>
+      <div class="price-summary" id="price-summary" aria-live="polite"></div>
+      <p class="form-hint">O sinal de 30% é uma estimativa. Aguarde a equipe confirmar disponibilidade e instruções de pagamento.</p>
+      <button class="button dialog-submit" type="submit">Enviar solicitação</button>
+      <p class="form-status" id="booking-status" role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
+
+  <dialog class="image-lightbox" id="image-lightbox" aria-label="Imagem ampliada">
+    <button class="image-lightbox-close" id="close-image-lightbox" type="button" aria-label="Fechar imagem ampliada">×</button>
+    <img id="image-lightbox-preview" src="" alt="">
+  </dialog>
+
+  <!-- Janela do comprovante gerado após registrar a solicitação no Firestore. -->
+  <dialog class="dialog" id="receipt-dialog" aria-labelledby="receipt-title">
+    <div class="dialog-card receipt-card">
+      <button class="dialog-close" id="close-receipt" type="button" aria-label="Fechar comprovante">×</button>
+      <span class="eyebrow">Comprovante da solicitação</span>
+      <h2 id="receipt-title">Solicitação registrada</h2>
+      <div id="receipt-content"></div>
+      <p class="form-hint">Este documento confirma apenas o registro da solicitação; não confirma a reserva nem o pagamento.</p>
+      <div class="form-actions">
+        <button class="button button-secondary" id="share-receipt" type="button">Compartilhar pelo WhatsApp</button>
+      </div>
+      <p class="form-status" id="receipt-status" role="status" aria-live="polite"></p>
+    </div>
+  </dialog>
+
+  <!-- Tela de acesso do proprietário usando Firebase Authentication. -->
+  <dialog class="dialog" id="owner-login-dialog" aria-labelledby="owner-login-title">
+    <form class="dialog-card owner-login-form" id="owner-login-form">
+      <button class="dialog-close" id="close-owner-login" type="button" aria-label="Fechar login">×</button>
+      <span class="eyebrow">Área restrita</span>
+      <h2 id="owner-login-title">Acesso do proprietário</h2>
+      <label>Email<input id="owner-email" name="email" type="email" autocomplete="username" placeholder="email@exemplo.com" required></label>
+      <label>Senha<input id="owner-password" name="password" type="password" autocomplete="current-password" required></label>
+      <button class="button dialog-submit" type="submit">Entrar</button>
+      <p class="form-status" id="owner-login-status" role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,904 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {
+  getAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getFirestore,
+  onSnapshot,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { firebaseConfig } from "./firebase-config.js";
+
+/* Encapsula os dados e eventos para evitar variáveis globais desnecessárias. */
+(function () {
+  "use strict";
+
+  /* Revelação da marca na primeira abertura da página durante a sessão. */
+  var openingScreen = document.getElementById("opening-screen");
+  var openingSkip = document.getElementById("opening-skip");
+  var openingTimer = null;
+  var openingReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function concluirAbertura() {
+    if (!openingScreen || openingScreen.hidden) return;
+    window.clearTimeout(openingTimer);
+    openingScreen.classList.add("is-leaving");
+    openingScreen.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("opening-active");
+    try {
+      window.sessionStorage.setItem("aratur-opening-v1", "seen");
+    } catch (erro) {
+      // A abertura continua funcionando mesmo com armazenamento bloqueado.
+    }
+    window.setTimeout(function () {
+      openingScreen.hidden = true;
+    }, 850);
+  }
+
+  var aberturaJaVista = false;
+  try {
+    aberturaJaVista = window.sessionStorage.getItem("aratur-opening-v1") === "seen";
+  } catch (erro) {
+    aberturaJaVista = false;
+  }
+
+  if (aberturaJaVista || openingReducedMotion) {
+    openingScreen.hidden = true;
+  } else {
+    document.body.classList.add("opening-active");
+    openingScreen.removeAttribute("aria-hidden");
+    openingSkip.addEventListener("click", concluirAbertura);
+    document.addEventListener("keydown", function (evento) {
+      if (evento.key === "Escape") concluirAbertura();
+    });
+    openingTimer = window.setTimeout(concluirAbertura, 3000);
+  }
+
+  /* Número oficial com código do país e DDD, somente números. */
+  var WHATSAPP_COMERCIAL = "5582993130912";
+  var app = initializeApp(firebaseConfig);
+  var auth = getAuth(app);
+  var db = getFirestore(app);
+
+  /* Reúne referências aos elementos usados pelas funcionalidades da página. */
+  var experienceGrid = document.getElementById("experience-grid");
+  var searchForm = document.getElementById("experience-search");
+  var searchFeedback = document.getElementById("search-feedback");
+  var bookingDialog = document.getElementById("booking-dialog");
+  var bookingForm = document.getElementById("booking-form");
+  var receiptDialog = document.getElementById("receipt-dialog");
+  var storageWarning = document.getElementById("panel-feedback");
+  var bookingStatus = document.getElementById("booking-status");
+  var receiptStatus = document.getElementById("receipt-status");
+  var dateInput = document.getElementById("booking-date");
+
+  dateInput.addEventListener("input", function () {
+    var digitos = dateInput.value.replace(/\D/g, "").slice(0, 8);
+    var formatado = digitos;
+    if (digitos.length > 2) {
+      formatado = digitos.slice(0, 2) + "/" + digitos.slice(2);
+    }
+    if (digitos.length > 4) {
+      formatado = digitos.slice(0, 2) + "/" + digitos.slice(2, 4) + "/" + digitos.slice(4);
+    }
+    dateInput.value = formatado;
+  });
+
+  var passeios = [];
+  var passeioSelecionado = null;
+  var detalhesEmExibicao = false;
+  var reservaDoComprovante = null;
+  var isAdmin = false;
+  var unsubscribeTours = null;
+
+  function exibirErro(elemento, mensagem, erro) {
+    console.error(mensagem, erro);
+    elemento.textContent = mensagem;
+  }
+
+  /* Converte valores inseridos por pessoas em texto seguro para a montagem da interface. */
+  function escaparHtml(valor) {
+    return String(valor == null ? "" : valor).replace(/[&<>"']/g, function (caractere) {
+      return {
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[caractere];
+    });
+  }
+
+  /* Exibe preços em reais no padrão brasileiro. */
+  function formatarMoeda(valor) {
+    return Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  }
+
+  function dataBRParaISO(valor) {
+    var partes = String(valor || "").trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!partes) return "";
+
+    var dia = Number(partes[1]);
+    var mes = Number(partes[2]);
+    var ano = Number(partes[3]);
+    var data = new Date(ano, mes - 1, dia);
+    if (data.getFullYear() !== ano || data.getMonth() !== mes - 1 || data.getDate() !== dia) {
+      return "";
+    }
+    return ano + "-" + String(mes).padStart(2, "0") + "-" + String(dia).padStart(2, "0");
+  }
+
+  function obterDataLocalISO() {
+    var hoje = new Date();
+    var ano = hoje.getFullYear();
+    var mes = String(hoje.getMonth() + 1).padStart(2, "0");
+    var dia = String(hoje.getDate()).padStart(2, "0");
+    return ano + "-" + mes + "-" + dia;
+  }
+
+  function formatarDataBR(valor) {
+    var partes = String(valor || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return partes ? partes[3] + "/" + partes[2] + "/" + partes[1] : String(valor || "");
+  }
+
+  /* Cria identificadores únicos para novos passeios. */
+  function criarId(prefixo) {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return prefixo + "-" + window.crypto.randomUUID();
+    }
+    return prefixo + "-" + Date.now() + "-" + Math.floor(Math.random() * 1000000);
+  }
+
+  function lerImagemComoDataUrl(arquivo) {
+    return new Promise(function (resolver, rejeitar) {
+      var leitor = new FileReader();
+      leitor.addEventListener("load", function () {
+        if (typeof leitor.result !== "string") {
+          rejeitar(new Error("O conteúdo da imagem não pôde ser lido."));
+          return;
+        }
+        resolver(leitor.result);
+      });
+      leitor.addEventListener("error", function () {
+        rejeitar(leitor.error || new Error("Falha ao ler o arquivo de imagem."));
+      });
+      leitor.readAsDataURL(arquivo);
+    });
+  }
+
+  /* Traduz o nome das categorias para os textos exibidos nos cartões. */
+  function nomeCategoria(categoria) {
+    var categorias = {
+      mar: "Mar e piscinas naturais",
+      aventura: "Aventura",
+      cultura: "Cultura e natureza"
+    };
+    return categorias[categoria] || "Experiência local";
+  }
+
+  function nomeDestino(destinoKey) {
+    var destinos = {
+      maragogi: "Maragogi",
+      japaratinga: "Japaratinga",
+      "sao-miguel": "São Miguel dos Milagres",
+      outros: "Outros"
+    };
+    return destinos[destinoKey] || "Destino não informado";
+  }
+
+  /* Define uma imagem padrão caso um passeio cadastrado não tenha fotografia própria. */
+  function imagemDoPasseio(passeio) {
+    return passeio.image || "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=900&q=85";
+  }
+
+  function imagensDoPasseio(passeio) {
+    if (Array.isArray(passeio.images) && passeio.images.length) {
+      return passeio.images.filter(function (imagem) { return typeof imagem === "string" && imagem; });
+    }
+    return [imagemDoPasseio(passeio)];
+  }
+
+  /* Monta o catálogo público usando os filtros escolhidos pelo visitante. */
+  function renderizarPasseios(filtroDestino, filtroCategoria) {
+    var destino = filtroDestino || "all";
+    var categoria = filtroCategoria || "all";
+    var filtrados = passeios.filter(function (passeio) {
+      var correspondeDestino = destino === "all" || passeio.destinationKey === destino;
+      var correspondeCategoria = categoria === "all" || passeio.category === categoria;
+      return correspondeDestino && correspondeCategoria;
+    });
+    experienceGrid.innerHTML = filtrados.map(function (passeio) {
+      return '<article class="experience-card" data-action="details" data-id="' + escaparHtml(passeio.id) + '">' +
+        '<div class="experience-photo"><img src="' + escaparHtml(imagemDoPasseio(passeio)) + '" alt="' + escaparHtml(passeio.imageAlt || passeio.name) + '" loading="lazy">' +
+        '<span class="experience-tag">' + escaparHtml(nomeCategoria(passeio.category)) + '</span></div>' +
+        '<div class="experience-copy"><h3>' + escaparHtml(passeio.name) + '</h3>' +
+        '<p>' + escaparHtml(passeio.description) + '</p>' +
+        '<div class="experience-meta"><span>' + escaparHtml(passeio.destination) + '</span><span>' + escaparHtml(passeio.duration || "Consulte a duração") + '</span></div>' +
+        '<div class="experience-price"><strong>' + formatarMoeda(passeio.price) + '</strong><span>por pessoa</span></div>' +
+        '<div class="card-actions"><button class="button button-secondary" type="button" data-action="details" data-id="' + escaparHtml(passeio.id) + '">Ver detalhes</button>' +
+        '<button class="button" type="button" data-action="book" data-id="' + escaparHtml(passeio.id) + '">Reservar</button></div></div></article>';
+    }).join("");
+
+    document.getElementById("catalog-count").textContent = filtrados.length + (filtrados.length === 1 ? " experiência" : " experiências");
+    document.getElementById("empty-results").hidden = filtrados.length > 0;
+  }
+
+  /* Localiza um passeio pelo identificador sem depender da posição no catálogo. */
+  function encontrarPasseio(id) {
+    return passeios.find(function (passeio) { return passeio.id === id; });
+  }
+
+  /* Atualiza o resumo do preço e do sinal estimado ao alterar a quantidade de pessoas. */
+  function atualizarResumoPreco() {
+    if (!passeioSelecionado) return;
+    var quantidade = Math.max(1, Number(document.getElementById("booking-guests").value) || 1);
+    var total = Number(passeioSelecionado.price) * quantidade;
+    var sinal = total * 0.3;
+    document.getElementById("price-summary").innerHTML =
+      "Valor por pessoa: " + escaparHtml(formatarMoeda(passeioSelecionado.price)) + "<br>" +
+      "Total estimado para " + quantidade + (quantidade === 1 ? " pessoa: " : " pessoas: ") + "<strong>" + escaparHtml(formatarMoeda(total)) + "</strong><br>" +
+      "Sinal estimado de 30%: <strong>" + escaparHtml(formatarMoeda(sinal)) + "</strong>";
+  }
+
+  /* Abre o formulário, preenchendo os detalhes e limitando datas anteriores a hoje. */
+  function abrirReserva(passeio, mostrarDetalhes) {
+    passeioSelecionado = passeio;
+    detalhesEmExibicao = mostrarDetalhes;
+    bookingDialog.dataset.details = mostrarDetalhes ? "true" : "false";
+    document.getElementById("booking-tour-id").value = passeio.id;
+    document.getElementById("dialog-title").textContent = mostrarDetalhes ? passeio.name : "Reserve sua experiência";
+    document.getElementById("dialog-eyebrow").textContent = mostrarDetalhes ? "Detalhes do passeio" : "Solicitação de reserva";
+    document.getElementById("dialog-tour").textContent = passeio.destination + " · " +
+      (passeio.duration || "duração a confirmar") + " · " + formatarMoeda(passeio.price) + " por pessoa";
+
+    var detalhes = document.getElementById("dialog-tour-details");
+    var fatos = document.getElementById("dialog-tour-facts");
+    detalhes.hidden = !mostrarDetalhes;
+    fatos.hidden = !mostrarDetalhes;
+    var imagemDetalhes = document.getElementById("dialog-tour-image");
+    var galeria = imagensDoPasseio(passeio);
+    var indiceImagemAtual = 0;
+    var miniaturas = document.getElementById("dialog-gallery-thumbnails");
+    function selecionarImagem(indice, forcar) {
+      var novoIndice = Math.max(0, Math.min(indice, galeria.length - 1));
+      if (!forcar && novoIndice === indiceImagemAtual) {
+        miniaturas.querySelectorAll("button").forEach(function (miniatura, posicao) {
+          miniatura.classList.toggle("active", posicao === novoIndice);
+          miniatura.setAttribute("aria-current", posicao === novoIndice ? "true" : "false");
+        });
+        return;
+      }
+      indiceImagemAtual = novoIndice;
+      imagemDetalhes.alt = passeio.imageAlt || passeio.name;
+      imagemDetalhes.classList.add("is-changing");
+      var carregada = new Image();
+      carregada.onload = function () {
+        imagemDetalhes.src = galeria[indiceImagemAtual];
+        window.requestAnimationFrame(function () {
+          imagemDetalhes.classList.remove("is-changing");
+        });
+      };
+      carregada.onerror = function () {
+        imagemDetalhes.src = galeria[indiceImagemAtual];
+        imagemDetalhes.classList.remove("is-changing");
+      };
+      carregada.src = galeria[indiceImagemAtual];
+      miniaturas.querySelectorAll("button").forEach(function (miniatura, posicao) {
+        miniatura.classList.toggle("active", posicao === indiceImagemAtual);
+        miniatura.setAttribute("aria-current", posicao === indiceImagemAtual ? "true" : "false");
+      });
+    }
+    miniaturas.innerHTML = galeria.map(function (imagem, indice) {
+      return '<button type="button" data-image-index="' + indice + '" aria-label="Mostrar imagem ' + (indice + 1) + ' de ' + galeria.length +
+        '"><img src="' + escaparHtml(imagem) + '" alt=""></button>';
+    }).join("");
+    selecionarImagem(0, true);
+    var botaoAnterior = document.getElementById("dialog-gallery-prev");
+    var botaoProximo = document.getElementById("dialog-gallery-next");
+    var variasImagens = galeria.length > 1;
+    botaoAnterior.hidden = !variasImagens;
+    botaoProximo.hidden = !variasImagens;
+    botaoAnterior.onclick = function () {
+      selecionarImagem(indiceImagemAtual === 0 ? galeria.length - 1 : indiceImagemAtual - 1);
+    };
+    botaoProximo.onclick = function () {
+      selecionarImagem(indiceImagemAtual === galeria.length - 1 ? 0 : indiceImagemAtual + 1);
+    };
+    miniaturas.onclick = function (evento) {
+      var miniatura = evento.target.closest("button[data-image-index]");
+      if (miniatura) selecionarImagem(Number(miniatura.dataset.imageIndex));
+    };
+    var toqueInicialX = 0;
+    var areaGaleria = document.querySelector(".dialog-gallery-main");
+    areaGaleria.ontouchstart = function (evento) {
+      toqueInicialX = evento.changedTouches[0].clientX;
+    };
+    areaGaleria.ontouchend = function (evento) {
+      if (galeria.length < 2) return;
+      var diferenca = evento.changedTouches[0].clientX - toqueInicialX;
+      if (Math.abs(diferenca) < 45) return;
+      if (diferenca < 0) {
+        selecionarImagem(indiceImagemAtual === galeria.length - 1 ? 0 : indiceImagemAtual + 1);
+      } else {
+        selecionarImagem(indiceImagemAtual === 0 ? galeria.length - 1 : indiceImagemAtual - 1);
+      }
+    };
+    document.getElementById("dialog-gallery-expand").onclick = function () {
+      var lightbox = document.getElementById("image-lightbox");
+      var preview = document.getElementById("image-lightbox-preview");
+      preview.src = galeria[indiceImagemAtual];
+      preview.alt = passeio.imageAlt || passeio.name;
+      lightbox.showModal();
+    };
+    document.getElementById("dialog-tour-description").textContent = passeio.description;
+    document.getElementById("dialog-tour-destination").textContent = passeio.destination || "Destino a confirmar";
+    document.getElementById("dialog-tour-duration").textContent = passeio.duration || "Consulte a duração";
+    document.getElementById("dialog-tour-category").textContent = nomeCategoria(passeio.category);
+    document.getElementById("dialog-tour-price").textContent = formatarMoeda(passeio.price);
+
+    document.querySelector(".form-grid").hidden = mostrarDetalhes;
+    document.getElementById("price-summary").hidden = mostrarDetalhes;
+    document.querySelector(".form-hint").hidden = mostrarDetalhes;
+    document.querySelector(".dialog-submit").textContent =
+      mostrarDetalhes ? "Reservar este passeio" : "Enviar solicitação";
+    document.getElementById("booking-guests").value = "1";
+    document.getElementById("booking-status").textContent = "";
+    atualizarResumoPreco();
+    bookingDialog.showModal();
+  }
+
+  /* Apresenta um recibo da solicitação sem sugerir que houve pagamento confirmado. */
+  function mostrarComprovante(reserva) {
+    reservaDoComprovante = reserva;
+    document.getElementById("receipt-content").innerHTML =
+      "<strong>Protocolo:</strong> " + escaparHtml(reserva.id) + "<br>" +
+      "<strong>Cliente:</strong> " + escaparHtml(reserva.customerName) + "<br>" +
+      "<strong>Passeio:</strong> " + escaparHtml(reserva.tourName) + "<br>" +
+      "<strong>Data desejada:</strong> " + escaparHtml(formatarDataBR(reserva.date)) + "<br>" +
+      "<strong>Participantes:</strong> " + escaparHtml(reserva.guests) + "<br>" +
+      "<strong>Valor total estimado:</strong> " + escaparHtml(formatarMoeda(reserva.total)) + "<br>" +
+      "<strong>Sinal estimado (30%):</strong> " + escaparHtml(formatarMoeda(reserva.deposit)) + "<br>" +
+      "<strong>Situação:</strong> solicitação aguardando confirmação";
+    document.getElementById("receipt-status").textContent = "";
+    receiptDialog.showModal();
+  }
+
+  function linkWhatsApp(telefone, mensagem) {
+    var numero = String(telefone || WHATSAPP_COMERCIAL).replace(/\D/g, "");
+    if (!numero) {
+      throw new Error("O número de WhatsApp comercial não está configurado.");
+    }
+    return "https://wa.me/" + numero + "?text=" + encodeURIComponent(mensagem);
+  }
+
+  function mensagemDaReserva(reserva) {
+    return "Solicitação de reserva - Aratur Ecoturismo" +
+      "\nProtocolo: " + reserva.id +
+      "\nCliente: " + reserva.customerName +
+      "\nPasseio: " + reserva.tourName +
+      "\nDestino: " + reserva.tourDestination +
+      "\nDetalhes do passeio: " + reserva.tourDescription +
+      "\nDuração: " + reserva.tourDuration +
+      "\nValor por pessoa: " + formatarMoeda(reserva.tourPrice) +
+      "\nData desejada: " + formatarDataBR(reserva.date) +
+      "\nPessoas: " + reserva.guests +
+      "\nTotal estimado: " + formatarMoeda(reserva.total) +
+      "\nSinal estimado (30%): " + formatarMoeda(reserva.deposit) +
+      "\nAguardando confirmação da equipe.";
+  }
+
+  /* Aplica destino e categoria; o botão também conduz o visitante até os resultados. */
+  function aplicarFiltros(rolarParaResultados) {
+    renderizarPasseios(document.getElementById("destination-select").value, document.getElementById("category-select").value);
+    var quantidade = document.querySelectorAll(".experience-card").length;
+    searchFeedback.textContent = quantidade === 1
+      ? "1 experiência encontrada. Confira a opção abaixo."
+      : quantidade + " experiências encontradas. Confira as opções abaixo.";
+    if (rolarParaResultados) {
+      document.getElementById("passeios").scrollIntoView({ behavior: "smooth" });
+    }
+  }
+
+  /* Atualiza os resultados imediatamente ao mudar qualquer seleção da barra. */
+  ["destination-select", "category-select"].forEach(function (id) {
+    document.getElementById(id).addEventListener("change", function () {
+      aplicarFiltros(false);
+    });
+  });
+
+  /* Mantém o botão de busca como ação para avançar até os cartões filtrados. */
+  searchForm.addEventListener("submit", function (evento) {
+    evento.preventDefault();
+    aplicarFiltros(true);
+  });
+
+  /* Trata os botões dos cartões para mostrar detalhes ou iniciar uma solicitação de reserva. */
+  experienceGrid.addEventListener("click", function (evento) {
+    var botao = evento.target.closest("button[data-action]");
+    if (botao) {
+      var passeioBotao = encontrarPasseio(botao.dataset.id);
+      if (passeioBotao) abrirReserva(passeioBotao, botao.dataset.action === "details");
+      return;
+    }
+
+    var card = evento.target.closest(".experience-card");
+    if (card) {
+      var passeioCard = encontrarPasseio(card.dataset.id);
+      if (passeioCard) abrirReserva(passeioCard, true);
+    }
+  });
+
+  /* Recalcula preço total e sinal sempre que a quantidade muda. */
+  document.getElementById("booking-guests").addEventListener("input", atualizarResumoPreco);
+
+  /* Registra a solicitação no Firestore e prepara seu comprovante. */
+  bookingForm.addEventListener("submit", async function (evento) {
+    evento.preventDefault();
+    if (detalhesEmExibicao) {
+      abrirReserva(passeioSelecionado, false);
+      return;
+    }
+    var botaoEnvio = bookingForm.querySelector('button[type="submit"]');
+    var ultimoEnvio = Number(sessionStorage.getItem("aratur-last-booking-at") || 0);
+    if (Date.now() - ultimoEnvio < 15000) {
+      bookingStatus.textContent = "Aguarde alguns segundos antes de enviar outra solicitação.";
+      return;
+    }
+    var passeio = encontrarPasseio(document.getElementById("booking-tour-id").value);
+    var quantidade = Number(document.getElementById("booking-guests").value);
+    var nomeCliente = document.getElementById("customer-name").value.trim();
+    var dataDigitada = document.getElementById("booking-date").value;
+    var dataDesejada = dataBRParaISO(dataDigitada);
+    var dataHoje = obterDataLocalISO();
+    if (!nomeCliente || !passeio || !Number.isInteger(quantidade) || quantidade < 1 || quantidade > 30 ||
+        !dataDesejada || dataDesejada < dataHoje) {
+      bookingStatus.textContent = "Preencha seu nome, revise a data e informe de 1 a 30 participantes.";
+      return;
+    }
+
+    var total = Number(passeio.price) * quantidade;
+    var reserva = {
+      customerName: nomeCliente,
+      tourId: passeio.id,
+      tourName: passeio.name,
+      tourDestination: passeio.destination,
+      tourDescription: passeio.description,
+      tourDuration: passeio.duration || "Duração a confirmar",
+      tourPrice: Number(passeio.price),
+      date: dataDesejada,
+      dateTimestamp: Timestamp.fromDate(new Date(dataDesejada + "T23:59:59")),
+      guests: quantidade,
+      total: total,
+      deposit: total * 0.3,
+      status: "Aguardando confirmação",
+      createdAt: new Date().toISOString()
+    };
+
+    var janelaWhatsApp = window.open("about:blank", "_blank");
+    if (janelaWhatsApp) janelaWhatsApp.opener = null;
+
+    botaoEnvio.disabled = true;
+    botaoEnvio.textContent = "Enviando...";
+    bookingStatus.textContent = "Registrando solicitação...";
+    try {
+      var referencia = await addDoc(collection(db, "bookings"), {
+        customerName: reserva.customerName,
+        tourId: reserva.tourId,
+        tourName: reserva.tourName,
+        date: reserva.date,
+        dateTimestamp: reserva.dateTimestamp,
+        guests: reserva.guests,
+        total: reserva.total,
+        deposit: reserva.deposit,
+        status: reserva.status,
+        createdAt: serverTimestamp()
+      });
+      reserva.id = referencia.id;
+      sessionStorage.setItem("aratur-last-booking-at", String(Date.now()));
+    } catch (erro) {
+      if (janelaWhatsApp && !janelaWhatsApp.closed) janelaWhatsApp.close();
+      exibirErro(bookingStatus, "Não foi possível enviar a solicitação. Verifique sua conexão e as regras do Firestore.", erro);
+      botaoEnvio.disabled = false;
+      botaoEnvio.textContent = "Enviar solicitação";
+      return;
+    }
+
+    botaoEnvio.disabled = false;
+    botaoEnvio.textContent = "Enviar solicitação";
+    bookingStatus.textContent = "";
+    var link = linkWhatsApp(WHATSAPP_COMERCIAL, mensagemDaReserva(reserva));
+    if (janelaWhatsApp && !janelaWhatsApp.closed) {
+      janelaWhatsApp.location.href = link;
+    } else {
+      window.location.href = link;
+    }
+
+    bookingForm.reset();
+    bookingDialog.close();
+    mostrarComprovante(reserva);
+  });
+
+  /* Fecha janelas pelos botões próprios e também ao clicar fora do cartão modal. */
+  document.getElementById("close-dialog").addEventListener("click", function () { bookingDialog.close(); });
+  document.getElementById("close-receipt").addEventListener("click", function () { receiptDialog.close(); });
+  var imageLightbox = document.getElementById("image-lightbox");
+  document.getElementById("close-image-lightbox").addEventListener("click", function () { imageLightbox.close(); });
+  imageLightbox.addEventListener("click", function (evento) {
+    if (evento.target === imageLightbox) imageLightbox.close();
+  });
+  [bookingDialog, receiptDialog].forEach(function (dialogo) {
+    dialogo.addEventListener("click", function (evento) {
+      if (evento.target === dialogo) dialogo.close();
+    });
+  });
+
+  /* Compartilha no WhatsApp o resumo completo da solicitação. */
+  document.getElementById("share-receipt").addEventListener("click", function () {
+    if (!reservaDoComprovante) return;
+    window.open(linkWhatsApp(WHATSAPP_COMERCIAL, mensagemDaReserva(reservaDoComprovante)), "_blank", "noopener,noreferrer");
+  });
+
+  /* Alterna as abas do painel e preserva o estado acessível dos controles. */
+  document.querySelectorAll(".tab-button").forEach(function (botao) {
+    botao.addEventListener("click", function () {
+      document.querySelectorAll(".tab-button").forEach(function (outro) {
+        var selecionado = outro === botao;
+        outro.classList.toggle("active", selecionado);
+        outro.setAttribute("aria-selected", String(selecionado));
+      });
+      document.querySelectorAll(".panel-content").forEach(function (painel) {
+        painel.hidden = painel.id !== botao.getAttribute("aria-controls");
+      });
+    });
+  });
+
+
+  /* Prepara campos de passeio para cadastro e edição no painel administrativo. */
+  var tourForm = document.getElementById("tour-form");
+  var tourIdInput = document.getElementById("tour-id");
+  var cancelTourEdit = document.getElementById("cancel-tour-edit");
+
+  function limparFormularioPasseio() {
+    tourForm.reset();
+    tourIdInput.value = "";
+    document.getElementById("tour-duration").value = "Consulte a duração";
+    document.getElementById("tour-image").value = "";
+    document.getElementById("tour-image-alt").value = "";
+    document.getElementById("tour-form-title").textContent = "Cadastrar passeio";
+    cancelTourEdit.hidden = true;
+  }
+
+  /* Salva passeios novos ou atualiza os registros no catálogo compartilhado. */
+  var saveTourButton = tourForm.querySelector('button[type="submit"]');
+  async function salvarPasseio() {
+    var id = tourIdInput.value;
+    var existente = id ? encontrarPasseio(id) : null;
+    if (!existente && !id) id = criarId("passeio");
+    var destinoKey = document.getElementById("tour-destination").value;
+    var destino = nomeDestino(destinoKey);
+    if (!destinoKey) {
+      exibirErro(storageWarning, "Selecione um destino.", new Error("Destino não selecionado"));
+      return;
+    }
+    var arquivosImagem = Array.from(document.getElementById("tour-image").files || []);
+    var imagensExistentes = [];
+    if (existente) {
+      if (Array.isArray(existente.images) && existente.images.length) {
+        imagensExistentes = existente.images.filter(function (imagem) { return typeof imagem === "string" && imagem; });
+      } else if (existente.image) {
+        imagensExistentes = [existente.image];
+      }
+    }
+    if (arquivosImagem.length > 3) {
+      exibirErro(storageWarning, "Selecione no máximo 3 imagens por vez.", new Error("Quantidade de imagens excedida"));
+      return;
+    }
+    if (imagensExistentes.length + arquivosImagem.length > 3) {
+      exibirErro(storageWarning, "O passeio pode ter no máximo 3 imagens.", new Error("Limite de imagens excedido"));
+      return;
+    }
+    for (var indiceArquivo = 0; indiceArquivo < arquivosImagem.length; indiceArquivo++) {
+      var arquivoImagem = arquivosImagem[indiceArquivo];
+      if (arquivoImagem.type.indexOf("image/") !== 0) {
+        exibirErro(storageWarning, "Selecione apenas arquivos de imagem válidos.", new Error("Formato de imagem inválido"));
+        return;
+      }
+      if (arquivoImagem.size > 250 * 1024) {
+        exibirErro(storageWarning, "Cada imagem deve ter no máximo 250 KB.", new Error("Imagem muito grande"));
+        return;
+      }
+    }
+    var novasImagens = [];
+    try {
+      for (var indiceNova = 0; indiceNova < arquivosImagem.length; indiceNova++) {
+        novasImagens.push(await lerImagemComoDataUrl(arquivosImagem[indiceNova]));
+      }
+    } catch (erro) {
+      exibirErro(storageWarning, "Não foi possível ler uma das imagens selecionadas.", erro);
+      return;
+    }
+    var imagens = novasImagens.length ? imagensExistentes.concat(novasImagens) : imagensExistentes;
+    var imagemUrl = imagens.length ? imagens[0] : "";
+    var passeio = {
+      id: id,
+      name: document.getElementById("tour-name").value.trim(),
+      destination: destino,
+      destinationKey: destinoKey,
+      category: document.getElementById("tour-category").value,
+      price: Number(document.getElementById("tour-price").value),
+      description: document.getElementById("tour-description").value.trim(),
+      duration: document.getElementById("tour-duration").value.trim(),
+      image: imagemUrl,
+      images: imagens,
+      imageAlt: document.getElementById("tour-image-alt").value.trim()
+    };
+    if (!passeio.name || !passeio.destination || !passeio.description ||
+        !passeio.duration || !Number.isFinite(passeio.price) || passeio.price < 1) {
+      exibirErro(storageWarning, "Preencha todos os campos obrigatórios corretamente.", new Error("Dados do passeio incompletos"));
+      return;
+    }
+
+    try {
+      await setDoc(doc(db, "tours", passeio.id), {
+        name: passeio.name,
+        destination: passeio.destination,
+        destinationKey: passeio.destinationKey,
+        category: passeio.category,
+        price: passeio.price,
+        description: passeio.description,
+        duration: passeio.duration,
+        image: passeio.image,
+        images: passeio.images,
+        imageAlt: passeio.imageAlt
+      });
+    } catch (erro) {
+      var codigoFirestore = erro && erro.code ? " (" + erro.code + ")" : "";
+      exibirErro(storageWarning, "Não foi possível salvar o passeio" + codigoFirestore + ". Verifique o acesso do administrador e as regras do Firestore.", erro);
+      return;
+    }
+    var indiceExistente = passeios.findIndex(function (item) { return item.id === passeio.id; });
+    if (indiceExistente === -1) {
+      passeios.push(passeio);
+    } else {
+      passeios[indiceExistente] = passeio;
+    }
+    renderizarTudo();
+    storageWarning.textContent = existente
+      ? "Passeio atualizado com sucesso."
+      : "Passeio cadastrado com sucesso.";
+    limparFormularioPasseio();
+  }
+
+  tourForm.addEventListener("submit", async function (evento) {
+    evento.preventDefault();
+    if (saveTourButton.disabled) return;
+    saveTourButton.disabled = true;
+    saveTourButton.textContent = "Salvando...";
+    storageWarning.textContent = "Salvando passeio...";
+    try {
+      await salvarPasseio();
+    } finally {
+      saveTourButton.disabled = false;
+      saveTourButton.textContent = "Salvar passeio";
+    }
+  });
+
+  /* Cancela o modo de edição e devolve o formulário ao estado inicial. */
+  cancelTourEdit.addEventListener("click", limparFormularioPasseio);
+
+  /* Abre um formulário limpo ao solicitar o cadastro de outro passeio. */
+  document.getElementById("new-tour-button").addEventListener("click", function () {
+    limparFormularioPasseio();
+    tourForm.scrollIntoView({ behavior: "smooth", block: "center" });
+    document.getElementById("tour-name").focus();
+  });
+
+  /* Lista, edita ou exclui os passeios cadastrados pela administração. */
+  function renderizarPasseiosGerenciados() {
+    var area = document.getElementById("managed-tours");
+    area.innerHTML = passeios.map(function (passeio) {
+      return '<div class="managed-tour"><div><strong>' + escaparHtml(passeio.name) + '</strong><span>' +
+        escaparHtml(passeio.destination) + " · " + escaparHtml(nomeCategoria(passeio.category)) + " · " + escaparHtml(formatarMoeda(passeio.price)) +
+        '</span></div><div><button class="table-action" type="button" data-action="edit-tour" data-id="' + escaparHtml(passeio.id) + '">Editar</button>' +
+        '<button class="table-action danger" type="button" data-action="delete-tour" data-id="' + escaparHtml(passeio.id) + '">Excluir</button></div></div>';
+    }).join("");
+  }
+
+  document.getElementById("managed-tours").addEventListener("click", async function (evento) {
+    var botao = evento.target.closest("button[data-action]");
+    if (!botao) return;
+    var passeio = encontrarPasseio(botao.dataset.id);
+    if (!passeio) return;
+
+    if (botao.dataset.action === "edit-tour") {
+      tourIdInput.value = passeio.id;
+      document.getElementById("tour-name").value = passeio.name;
+      document.getElementById("tour-destination").value = passeio.destinationKey || "";
+      document.getElementById("tour-category").value = passeio.category;
+      document.getElementById("tour-price").value = passeio.price;
+      document.getElementById("tour-description").value = passeio.description;
+      document.getElementById("tour-duration").value = passeio.duration || "Consulte a duração";
+      document.getElementById("tour-image-alt").value = passeio.imageAlt || "";
+      document.getElementById("tour-form-title").textContent = "Editar passeio";
+      cancelTourEdit.hidden = false;
+      tourForm.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else if (botao.dataset.action === "delete-tour") {
+      if (!window.confirm("Deseja excluir o passeio \"" + passeio.name + "\" do catálogo compartilhado?")) return;
+      try {
+        await deleteDoc(doc(db, "tours", passeio.id));
+        storageWarning.textContent = "Passeio excluído com sucesso.";
+      } catch (erro) {
+        exibirErro(storageWarning, "Não foi possível excluir o passeio. Verifique as permissões do administrador.", erro);
+      }
+    }
+  });
+
+  /* Mantém catálogo público e lista administrativa sincronizados na tela. */
+  function renderizarTudo() {
+    var destino = document.getElementById("destination-select").value;
+    var categoria = document.getElementById("category-select").value;
+    renderizarPasseios(destino, categoria);
+    renderizarPasseiosGerenciados();
+  }
+
+  /* Abre o painel para administradores autenticados ou solicita o login. */
+  var ownerLoginDialog = document.getElementById("owner-login-dialog");
+  var ownerLoginForm = document.getElementById("owner-login-form");
+  var ownerEmailInput = document.getElementById("owner-email");
+  var ownerAccessLinks = document.querySelectorAll("[data-owner-access]");
+  ownerAccessLinks.forEach(function (link) {
+    link.addEventListener("click", function (evento) {
+      evento.preventDefault();
+      if (isAdmin) {
+        abrirPainel();
+        return;
+      }
+      document.getElementById("owner-login-status").textContent = "";
+      abrirLogin();
+      ownerEmailInput.focus();
+    });
+  });
+
+  /* Autentica a equipe usando Firebase Authentication. */
+  ownerLoginForm.addEventListener("submit", async function (evento) {
+    evento.preventDefault();
+    var status = document.getElementById("owner-login-status");
+    status.textContent = "Verificando acesso...";
+    try {
+      await signInWithEmailAndPassword(auth, ownerEmailInput.value.trim(), document.getElementById("owner-password").value);
+    } catch (erro) {
+      console.error("Falha na autenticação do administrador:", erro);
+      status.textContent = erro.code === "auth/invalid-credential"
+        ? "Email ou senha incorretos."
+        : "Não foi possível entrar. Verifique a conexão e a configuração do Firebase.";
+    }
+  });
+
+  /* Fecha a tela de login pelo botão ou ao clicar fora do formulário. */
+  document.getElementById("close-owner-login").addEventListener("click", function () {
+    ownerLoginDialog.close();
+  });
+  ownerLoginDialog.addEventListener("click", function (evento) {
+    if (evento.target === ownerLoginDialog) ownerLoginDialog.close();
+  });
+
+  /* Oculta a área administrativa quando o proprietário retorna ao site. */
+  document.getElementById("close-owner-area").addEventListener("click", function () {
+    document.getElementById("painel").hidden = true;
+    document.getElementById("inicio").scrollIntoView({ behavior: "smooth" });
+    menuToggle.focus();
+  });
+
+  document.getElementById("sign-out").addEventListener("click", async function () {
+    try {
+      await signOut(auth);
+      document.getElementById("painel").hidden = true;
+      document.getElementById("inicio").scrollIntoView({ behavior: "smooth" });
+    } catch (erro) {
+      exibirErro(storageWarning, "Não foi possível encerrar a sessão. Tente novamente.", erro);
+    }
+  });
+
+  /* Implementa a navegação recolhível e fecha o menu após a seleção de uma seção. */
+  var menuToggle = document.querySelector(".menu-toggle");
+  var navLinks = document.getElementById("nav-links");
+  menuToggle.addEventListener("click", function () {
+    var aberto = navLinks.classList.toggle("open");
+    menuToggle.setAttribute("aria-expanded", String(aberto));
+    menuToggle.setAttribute("aria-label", aberto ? "Fechar menu" : "Abrir menu");
+    menuToggle.textContent = aberto ? "×" : "☰";
+  });
+  navLinks.querySelectorAll("a").forEach(function (link) {
+    link.addEventListener("click", function () {
+      navLinks.classList.remove("open");
+      menuToggle.setAttribute("aria-expanded", "false");
+      menuToggle.setAttribute("aria-label", "Abrir menu");
+      menuToggle.textContent = "☰";
+    });
+  });
+
+  function abrirPainel() {
+    document.getElementById("painel").hidden = false;
+    ownerLoginDialog.close();
+    document.getElementById("painel").scrollIntoView({ behavior: "smooth" });
+  }
+
+  function abrirLogin() {
+    if (!ownerLoginDialog.open) ownerLoginDialog.showModal();
+  }
+
+  function iniciarFirebase() {
+    if (unsubscribeTours) unsubscribeTours();
+    unsubscribeTours = onSnapshot(collection(db, "tours"), function (snapshot) {
+      passeios = snapshot.docs.map(function (item) {
+        return Object.assign({ id: item.id }, item.data());
+      });
+      document.getElementById("catalog-status").textContent = "";
+      document.getElementById("firebase-connection-status").textContent = "Firebase conectado";
+      renderizarTudo();
+    }, function (erro) {
+      var regrasPendentes = erro.code === "permission-denied";
+      document.getElementById("firebase-connection-status").textContent =
+        regrasPendentes ? "Publique as regras do Firestore" : "Falha na conexão Firebase";
+      exibirErro(
+        document.getElementById("catalog-status"),
+        regrasPendentes
+          ? "O Firebase respondeu, mas as regras do Firestore ainda não permitem a leitura do catálogo. Publique firestore.rules."
+          : "Não foi possível carregar o catálogo do Firebase.",
+        erro
+      );
+      renderizarTudo();
+    });
+
+    onAuthStateChanged(auth, async function (user) {
+      if (!user) {
+        isAdmin = false;
+        document.getElementById("painel").hidden = true;
+        renderizarTudo();
+        return;
+      }
+
+      try {
+        var admin = await getDoc(doc(db, "admins", user.uid));
+        if (!admin.exists()) {
+          await signOut(auth);
+          document.getElementById("owner-login-status").textContent =
+            "A conta autenticou, mas não encontrei admins/{UID desta conta} no projeto aratur-deaad. Confira se o ID do documento corresponde ao UID em Authentication > Users.";
+          abrirLogin();
+          return;
+        }
+        if (admin.data().active !== true) {
+          await signOut(auth);
+          document.getElementById("owner-login-status").textContent =
+            "O documento do administrador existe, mas o campo active precisa ser booleano true (não texto).";
+          abrirLogin();
+          return;
+        }
+        isAdmin = true;
+        abrirPainel();
+        renderizarTudo();
+      } catch (erro) {
+        console.error("Não foi possível validar ou iniciar a sessão administrativa:", erro);
+        document.getElementById("owner-login-status").textContent =
+          "Não foi possível validar o acesso. Verifique as regras e a conexão do Firestore.";
+        if (auth.currentUser) await signOut(auth);
+        abrirLogin();
+      }
+    });
+  }
+
+  /* Inicializa o conteúdo dinâmico e os controles de navegação. */
+  document.getElementById("booking-guests").value = "1";
+  renderizarTudo();
+  iniciarFirebase();
+}());

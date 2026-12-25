@@ -1,0 +1,89 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
+    }
+
+    match /admins/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow write: if false;
+    }
+
+    match /tours/{tourId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+          'name', 'destination', 'destinationKey', 'category', 'price',
+          'description', 'duration', 'image', 'imageAlt'
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 70
+        && request.resource.data.destination is string
+        && request.resource.data.destination.size() >= 1
+        && request.resource.data.destination.size() <= 50
+        && request.resource.data.destinationKey in ['maragogi', 'japaratinga', 'sao-miguel', 'outros']
+        && request.resource.data.category in ['mar', 'aventura', 'cultura']
+        && request.resource.data.price is number
+        && request.resource.data.price >= 1
+        && request.resource.data.description is string
+        && request.resource.data.description.size() >= 1
+        && request.resource.data.description.size() <= 240
+        && request.resource.data.duration is string
+        && request.resource.data.duration.size() <= 100
+        && request.resource.data.image is string
+        && request.resource.data.image.size() <= 850000
+        && request.resource.data.imageAlt is string
+        && request.resource.data.imageAlt.size() <= 120;
+      allow delete: if isAdmin();
+    }
+
+    match /bookings/{bookingId} {
+      function validBooking() {
+        let tour = get(/databases/$(database)/documents/tours/$(request.resource.data.tourId));
+        return request.resource.data.keys().hasAll([
+            'customerName', 'tourId', 'tourName', 'date', 'dateTimestamp', 'guests',
+            'total', 'deposit', 'status', 'createdAt'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'customerName', 'tourId', 'tourName', 'date', 'dateTimestamp', 'guests',
+            'total', 'deposit', 'status', 'createdAt'
+          ])
+          && request.resource.data.customerName is string
+          && request.resource.data.customerName.size() > 0
+          && request.resource.data.customerName.size() <= 100
+          && request.resource.data.tourId is string
+          && tour.data.name == request.resource.data.tourName
+          && request.resource.data.date is string
+          && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.dateTimestamp is timestamp
+          && request.resource.data.dateTimestamp >= request.time
+          && request.resource.data.guests is int
+          && request.resource.data.guests >= 1
+          && request.resource.data.guests <= 30
+          && request.resource.data.total is number
+          && request.resource.data.total >= tour.data.price * request.resource.data.guests - 0.01
+          && request.resource.data.total <= tour.data.price * request.resource.data.guests + 0.01
+          && request.resource.data.deposit is number
+          && request.resource.data.deposit >= request.resource.data.total * 0.3 - 0.01
+          && request.resource.data.deposit <= request.resource.data.total * 0.3 + 0.01
+          && request.resource.data.status == 'Aguardando confirmação'
+          && request.resource.data.createdAt is timestamp;
+      }
+
+      allow create: if validBooking();
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['Aguardando confirmação', 'Confirmada'];
+    }
+
+  }
+}
