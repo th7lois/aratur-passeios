@@ -6,7 +6,7 @@
     "rules": "storage.rules"
   },
   "hosting": {
-    "site": "araturecoturismo",
+    "site": "aratur-deaad",
     "public": ".",
     "ignore": [
       "firebase.json",
