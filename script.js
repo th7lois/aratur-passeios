@@ -526,8 +526,6 @@ import { firebaseConfig } from "./firebase-config.js";
         guests: reserva.guests,
         total: reserva.total,
         deposit: reserva.deposit,
-        tourPrice: reserva.tourPrice,
-        priceMode: reserva.priceMode,
         status: reserva.status,
         createdAt: serverTimestamp()
       });
