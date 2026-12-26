@@ -345,6 +345,13 @@ import { firebaseConfig } from "./firebase-config.js";
     document.getElementById("dialog-tour-duration").textContent = passeio.duration || "Consulte a duração";
     document.getElementById("dialog-tour-category").textContent = nomeCategoria(passeio.category);
     document.getElementById("dialog-tour-price").textContent = formatarMoeda(passeio.price);
+    var servicosInclusos = normalizarServicosInclusos(passeio.includedServices);
+    var areaServicos = document.getElementById("dialog-tour-included-services");
+    var listaServicos = document.getElementById("dialog-tour-included-list");
+    areaServicos.hidden = !mostrarDetalhes || servicosInclusos.length === 0;
+    listaServicos.innerHTML = servicosInclusos.map(function (servico) {
+      return "<li>" + escaparHtml(servico) + "</li>";
+    }).join("");
 
     document.querySelector(".form-grid").hidden = mostrarDetalhes;
     document.getElementById("price-summary").hidden = mostrarDetalhes;
@@ -567,6 +574,45 @@ import { firebaseConfig } from "./firebase-config.js";
   var tourForm = document.getElementById("tour-form");
   var tourIdInput = document.getElementById("tour-id");
   var cancelTourEdit = document.getElementById("cancel-tour-edit");
+  var includedServicesContainer = document.getElementById("tour-included-services");
+
+  function normalizarServicosInclusos(valor) {
+    if (!Array.isArray(valor)) return [];
+    var vistos = {};
+    return valor.map(function (servico) {
+      return typeof servico === "string" ? servico.trim() : "";
+    }).filter(function (servico) {
+      if (!servico || vistos[servico.toLowerCase()]) return false;
+      vistos[servico.toLowerCase()] = true;
+      return true;
+    });
+  }
+
+  function adicionarCampoServicoIncluso(valor) {
+    var linha = document.createElement("div");
+    linha.className = "included-service-row";
+    var campo = document.createElement("input");
+    campo.type = "text";
+    campo.className = "included-service-input";
+    campo.maxLength = 120;
+    campo.placeholder = "Ex.: Transporte, guia e equipamento";
+    campo.value = valor || "";
+    var remover = document.createElement("button");
+    remover.type = "button";
+    remover.className = "included-service-remove";
+    remover.setAttribute("aria-label", "Remover serviço incluso");
+    remover.textContent = "Remover";
+    remover.addEventListener("click", function () {
+      linha.remove();
+    });
+    linha.appendChild(campo);
+    linha.appendChild(remover);
+    includedServicesContainer.appendChild(linha);
+  }
+
+  document.getElementById("add-included-service").addEventListener("click", function () {
+    adicionarCampoServicoIncluso("");
+  });
 
   function limparFormularioPasseio() {
     tourForm.reset();
@@ -574,9 +620,13 @@ import { firebaseConfig } from "./firebase-config.js";
     document.getElementById("tour-duration").value = "Consulte a duração";
     document.getElementById("tour-image").value = "";
     document.getElementById("tour-image-alt").value = "";
+    includedServicesContainer.innerHTML = "";
+    adicionarCampoServicoIncluso("");
     document.getElementById("tour-form-title").textContent = "Cadastrar passeio";
     cancelTourEdit.hidden = true;
   }
+
+  limparFormularioPasseio();
 
   /* Salva passeios novos ou atualiza os registros no catálogo compartilhado. */
   var saveTourButton = tourForm.querySelector('button[type="submit"]');
@@ -629,6 +679,11 @@ import { firebaseConfig } from "./firebase-config.js";
     }
     var imagens = novasImagens.length ? imagensExistentes.concat(novasImagens) : imagensExistentes;
     var imagemUrl = imagens.length ? imagens[0] : "";
+    var servicosInclusos = normalizarServicosInclusos(
+      Array.from(includedServicesContainer.querySelectorAll(".included-service-input")).map(function (campo) {
+        return campo.value;
+      })
+    );
     var passeio = {
       id: id,
       name: document.getElementById("tour-name").value.trim(),
@@ -640,7 +695,8 @@ import { firebaseConfig } from "./firebase-config.js";
       duration: document.getElementById("tour-duration").value.trim(),
       image: imagemUrl,
       images: imagens,
-      imageAlt: document.getElementById("tour-image-alt").value.trim()
+      imageAlt: document.getElementById("tour-image-alt").value.trim(),
+      includedServices: servicosInclusos
     };
     if (!passeio.name || !passeio.destination || !passeio.description ||
         !passeio.duration || !Number.isFinite(passeio.price) || passeio.price < 1) {
@@ -659,7 +715,8 @@ import { firebaseConfig } from "./firebase-config.js";
         duration: passeio.duration,
         image: passeio.image,
         images: passeio.images,
-        imageAlt: passeio.imageAlt
+        imageAlt: passeio.imageAlt,
+        includedServices: passeio.includedServices
       });
     } catch (erro) {
       var codigoFirestore = erro && erro.code ? " (" + erro.code + ")" : "";
@@ -729,6 +786,13 @@ import { firebaseConfig } from "./firebase-config.js";
       document.getElementById("tour-description").value = passeio.description;
       document.getElementById("tour-duration").value = passeio.duration || "Consulte a duração";
       document.getElementById("tour-image-alt").value = passeio.imageAlt || "";
+      includedServicesContainer.innerHTML = "";
+      var servicosInclusos = normalizarServicosInclusos(passeio.includedServices);
+      if (!servicosInclusos.length) {
+        adicionarCampoServicoIncluso("");
+      } else {
+        servicosInclusos.forEach(adicionarCampoServicoIncluso);
+      }
       document.getElementById("tour-form-title").textContent = "Editar passeio";
       cancelTourEdit.hidden = false;
       tourForm.scrollIntoView({ behavior: "smooth", block: "center" });
