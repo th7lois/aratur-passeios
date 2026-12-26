@@ -294,16 +294,25 @@ import { firebaseConfig } from "./firebase-config.js";
       return correspondeDestino && correspondeCategoria;
     });
     experienceGrid.innerHTML = filtrados.map(function (passeio) {
+      var descriptionId = "experience-description-" + passeio.id;
       return '<article class="experience-card" data-action="details" data-id="' + escaparHtml(passeio.id) + '">' +
         '<div class="experience-photo"><img src="' + escaparHtml(imagemDoPasseio(passeio)) + '" alt="' + escaparHtml(passeio.imageAlt || passeio.name) + '" loading="lazy">' +
         '<span class="experience-tag">' + escaparHtml(nomeCategoria(passeio.category)) + '</span></div>' +
         '<div class="experience-copy"><h3>' + escaparHtml(passeio.name) + '</h3>' +
-        '<p>' + escaparHtml(passeio.description) + '</p>' +
+        '<div class="experience-description-wrap"><p class="experience-description" id="' + escaparHtml(descriptionId) + '">' +
+        escaparHtml(passeio.description) + '</p><button class="experience-description-toggle" type="button" data-action="toggle-description" aria-expanded="false" aria-controls="' +
+        escaparHtml(descriptionId) + '" hidden>Ver mais</button></div>' +
         '<div class="experience-meta"><span>' + escaparHtml(passeio.destination) + '</span><span>' + escaparHtml(passeio.duration || "Consulte a duração") + '</span></div>' +
         '<div class="experience-price"><strong>' + formatarMoeda(passeio.price) + '</strong><span>' + escaparHtml(rotuloPreco(passeio)) + '</span></div>' +
         '<div class="card-actions"><button class="button button-secondary" type="button" data-action="details" data-id="' + escaparHtml(passeio.id) + '">Ver detalhes</button>' +
         '<button class="button" type="button" data-action="book" data-id="' + escaparHtml(passeio.id) + '">Reservar</button></div></div></article>';
     }).join("");
+
+    experienceGrid.querySelectorAll(".experience-description-wrap").forEach(function (areaDescricao) {
+      var descricao = areaDescricao.querySelector(".experience-description");
+      var botaoDescricao = areaDescricao.querySelector(".experience-description-toggle");
+      botaoDescricao.hidden = descricao.scrollHeight <= descricao.clientHeight + 1;
+    });
 
     document.getElementById("catalog-count").textContent = filtrados.length + (filtrados.length === 1 ? " experiência" : " experiências");
     document.getElementById("empty-results").hidden = filtrados.length > 0;
@@ -523,6 +532,14 @@ import { firebaseConfig } from "./firebase-config.js";
   experienceGrid.addEventListener("click", function (evento) {
     var botao = evento.target.closest("button[data-action]");
     if (botao) {
+      if (botao.dataset.action === "toggle-description") {
+        var textoDescricao = botao.closest(".experience-description-wrap").querySelector(".experience-description");
+        var expandido = botao.getAttribute("aria-expanded") === "true";
+        textoDescricao.classList.toggle("is-expanded", !expandido);
+        botao.setAttribute("aria-expanded", String(!expandido));
+        botao.textContent = expandido ? "Ver mais" : "Ver menos";
+        return;
+      }
       var passeioBotao = encontrarPasseio(botao.dataset.id);
       if (passeioBotao) abrirReserva(passeioBotao, botao.dataset.action === "details");
       return;

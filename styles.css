@@ -142,7 +142,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .experience-copy { display: flex; flex: 1; flex-direction: column; position: relative; isolation: isolate; padding: 18px; border-top: 1px solid rgba(255, 255, 255, .8); background: linear-gradient(135deg, rgba(255, 255, 255, .72), rgba(255, 238, 229, .6) 58%, rgba(255, 78, 41, .22)), radial-gradient(ellipse at 100% 0%, rgba(255, 112, 76, .28), transparent 60%); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(255, 78, 41, .12), 0 8px 20px rgba(134, 54, 31, .08); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); }
 .experience-copy::before { position: absolute; z-index: -1; inset: 0; background: linear-gradient(118deg, rgba(255, 255, 255, .58), rgba(255, 255, 255, .12) 34%, transparent 58%), radial-gradient(ellipse at 100% 0%, rgba(255, 255, 255, .5), transparent 52%); content: ""; pointer-events: none; }
 .experience-copy h3 { margin: 0 0 7px; font-size: 18px; letter-spacing: -.03em; }
-.experience-copy p { min-height: 45px; margin: 0 0 15px; color: var(--muted); font-size: 12px; line-height: 1.65; white-space: pre-line; overflow-wrap: anywhere; }
+.experience-description-wrap { margin-bottom: 15px; }
+.experience-description { min-height: 45px; max-height: 4.95em; margin: 0; overflow: hidden; color: var(--muted); font-size: 12px; line-height: 1.65; white-space: pre-line; overflow-wrap: anywhere; }
+.experience-description.is-expanded { max-height: none; }
+.experience-description-toggle { margin-top: 5px; padding: 0; border: 0; background: transparent; color: var(--green-dark); font: inherit; font-size: 11px; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .experience-meta { display: flex; justify-content: space-between; gap: 10px; margin-top: auto; padding: 13px 0; border-top: 1px solid #edf2f1; color: #718686; font-size: 11px; }
 .experience-price { display: flex; align-items: baseline; gap: 5px; margin-bottom: 15px; }
 .experience-price strong { color: var(--ink); font-family: Manrope, sans-serif; font-size: 24px; letter-spacing: -.04em; }
@@ -344,7 +347,7 @@ footer { padding: 22px 0; background: #16464a; color: #d0e3df; font-size: 11px; 
   .experience-photo { height: 140px; }
   .experience-copy { padding: 13px; }
   .experience-copy h3 { font-size: 14px; }
-  .experience-copy p { min-height: 65px; font-size: 10px; }
+  .experience-description { min-height: 0; font-size: 10px; }
   .experience-price strong { font-size: 20px; }
   .card-actions { flex-direction: column; }
   .contact-grid { grid-template-columns: 1fr; }
