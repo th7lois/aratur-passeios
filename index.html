@@ -267,6 +267,7 @@
                 </select>
               </label>
               <label>Preço (R$)<input id="tour-price" name="price" type="number" min="1" step="0.01" required></label>
+              <label>Capacidade máxima de pessoas<input id="tour-capacity" name="capacity" type="number" min="1" max="30" step="1" value="30" required></label>
               <label>Duração<input id="tour-duration" name="duration" required maxlength="100" placeholder="Aproximadamente 2h30"></label>
               <label>Descrição<textarea id="tour-description" name="description" rows="3" required maxlength="240"></textarea></label>
               <fieldset class="included-services-editor">
@@ -329,6 +330,7 @@
         <div class="dialog-fact"><span>Destino</span><strong id="dialog-tour-destination"></strong></div>
         <div class="dialog-fact"><span>Duração</span><strong id="dialog-tour-duration"></strong></div>
         <div class="dialog-fact"><span>Categoria</span><strong id="dialog-tour-category"></strong></div>
+        <div class="dialog-fact"><span>Capacidade máxima</span><strong id="dialog-tour-capacity"></strong></div>
         <div class="dialog-fact dialog-fact-price"><span>Valor por pessoa</span><strong id="dialog-tour-price"></strong></div>
       </div>
       <div class="dialog-included-services" id="dialog-tour-included-services" hidden>
@@ -339,7 +341,7 @@
       <div class="form-grid">
         <label>Seu nome<input id="customer-name" name="customerName" autocomplete="name" required maxlength="100"></label>
         <label>Data desejada (dd/mm/aaaa)<input id="booking-date" name="date" type="text" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off" pattern="\d{2}/\d{2}/\d{4}" title="Informe a data no formato dd/mm/aaaa" required></label>
-        <label>Quantidade de pessoas<input id="booking-guests" name="guests" type="number" min="1" max="30" value="1" required></label>
+        <label><span id="booking-guests-label">Quantidade de pessoas</span><input id="booking-guests" name="guests" type="number" min="1" max="30" value="1" required></label>
       </div>
       <div class="price-summary" id="price-summary" aria-live="polite"></div>
       <p class="form-hint">O sinal de 30% é uma estimativa. Aguarde a equipe confirmar disponibilidade e instruções de pagamento.</p>

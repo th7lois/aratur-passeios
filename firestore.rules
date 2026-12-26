@@ -21,7 +21,7 @@ service cloud.firestore {
       allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly([
           'name', 'destination', 'destinationKey', 'category', 'price',
-          'priceMode', 'description', 'duration', 'image', 'imageAlt', 'images', 'includedServices'
+          'priceMode', 'capacity', 'description', 'duration', 'image', 'imageAlt', 'images', 'includedServices'
         ])
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 1
@@ -35,6 +35,10 @@ service cloud.firestore {
         && request.resource.data.price >= 1
         && (!request.resource.data.keys().hasAny(['priceMode'])
           || request.resource.data.priceMode in ['person', 'complete'])
+        && (!request.resource.data.keys().hasAny(['capacity'])
+          || (request.resource.data.capacity is int
+            && request.resource.data.capacity >= 1
+            && request.resource.data.capacity <= 30))
         && request.resource.data.description is string
         && request.resource.data.description.size() >= 1
         && request.resource.data.description.size() <= 240
@@ -57,6 +61,7 @@ service cloud.firestore {
         let tour = get(/databases/$(database)/documents/tours/$(request.resource.data.tourId));
         let guests = request.resource.data.get('guests', 1);
         let priceMode = tour.data.get('priceMode', 'person');
+        let capacity = tour.data.get('capacity', 30);
         let totalEsperado = priceMode == 'complete'
           ? tour.data.price
           : tour.data.price * guests;
@@ -86,7 +91,7 @@ service cloud.firestore {
           && request.resource.data.dateTimestamp >= request.time
           && request.resource.data.guests is int
           && request.resource.data.guests >= 1
-          && request.resource.data.guests <= 30
+          && request.resource.data.guests <= capacity
           && request.resource.data.total is number
           && request.resource.data.total >= totalEsperado - 0.01
           && request.resource.data.total <= totalEsperado + 0.01

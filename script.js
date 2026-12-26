@@ -266,6 +266,11 @@ import { firebaseConfig } from "./firebase-config.js";
     return modoPreco(passeio) === "complete" ? "preço completo" : "por pessoa";
   }
 
+  function capacidadePasseio(passeio) {
+    var capacidade = Number(passeio && passeio.capacity);
+    return Number.isInteger(capacidade) && capacidade >= 1 && capacidade <= 30 ? capacidade : 30;
+  }
+
   /* Define uma imagem padrão caso um passeio cadastrado não tenha fotografia própria. */
   function imagemDoPasseio(passeio) {
     return passeio.image || (Array.isArray(passeio.images) && passeio.images[0]) ||
@@ -422,6 +427,9 @@ import { firebaseConfig } from "./firebase-config.js";
     document.getElementById("dialog-tour-destination").textContent = passeio.destination || "Destino a confirmar";
     document.getElementById("dialog-tour-duration").textContent = passeio.duration || "Consulte a duração";
     document.getElementById("dialog-tour-category").textContent = nomeCategoria(passeio.category);
+    var capacidade = capacidadePasseio(passeio);
+    document.getElementById("dialog-tour-capacity").textContent =
+      capacidade + (capacidade === 1 ? " pessoa" : " pessoas");
     document.querySelector(".dialog-fact-price span").textContent = modoPreco(passeio) === "complete" ? "Preço completo" : "Valor por pessoa";
     document.getElementById("dialog-tour-price").textContent = formatarMoeda(passeio.price);
     var servicosInclusos = normalizarServicosInclusos(passeio.includedServices);
@@ -437,7 +445,10 @@ import { firebaseConfig } from "./firebase-config.js";
     document.querySelector(".form-hint").hidden = mostrarDetalhes;
     document.querySelector(".dialog-submit").textContent =
       mostrarDetalhes ? "Reservar este passeio" : "Enviar solicitação";
-    document.getElementById("booking-guests").value = "1";
+    var campoPessoas = document.getElementById("booking-guests");
+    campoPessoas.max = String(capacidade);
+    document.getElementById("booking-guests-label").textContent = "Quantidade de pessoas (máx. " + capacidade + ")";
+    campoPessoas.value = "1";
     document.getElementById("booking-status").textContent = "";
     atualizarResumoPreco();
     bookingDialog.showModal();
@@ -546,9 +557,11 @@ import { firebaseConfig } from "./firebase-config.js";
     var dataDigitada = document.getElementById("booking-date").value;
     var dataDesejada = dataBRParaISO(dataDigitada);
     var dataHoje = obterDataLocalISO();
-    if (!nomeCliente || !passeio || !Number.isInteger(quantidade) || quantidade < 1 || quantidade > 30 ||
+    var capacidade = capacidadePasseio(passeio);
+    if (!nomeCliente || !passeio || !Number.isInteger(quantidade) || quantidade < 1 || quantidade > capacidade ||
         !dataDesejada || dataDesejada < dataHoje) {
-      bookingStatus.textContent = "Preencha seu nome, revise a data e informe de 1 a 30 participantes.";
+      bookingStatus.textContent = "Preencha seu nome, revise a data e informe de 1 a " + capacidade + " " +
+        (capacidade === 1 ? "pessoa." : "pessoas.");
       return;
     }
 
@@ -700,6 +713,7 @@ import { firebaseConfig } from "./firebase-config.js";
     tourForm.reset();
     tourIdInput.value = "";
     document.getElementById("tour-price-mode").value = "person";
+    document.getElementById("tour-capacity").value = "30";
     document.getElementById("tour-duration").value = "Consulte a duração";
     document.getElementById("tour-image").value = "";
     document.getElementById("tour-image-alt").value = "";
@@ -719,8 +733,13 @@ import { firebaseConfig } from "./firebase-config.js";
     if (!existente && !id) id = criarId("passeio");
     var destinoKey = document.getElementById("tour-destination").value;
     var destino = nomeDestino(destinoKey);
+    var capacidade = Number(document.getElementById("tour-capacity").value);
     if (!destinoKey) {
       exibirErro(storageWarning, "Selecione um destino.", new Error("Destino não selecionado"));
+      return;
+    }
+    if (!Number.isInteger(capacidade) || capacidade < 1 || capacidade > 30) {
+      exibirErro(storageWarning, "Informe uma capacidade entre 1 e 30 pessoas.", new Error("Capacidade do passeio inválida"));
       return;
     }
     var arquivosImagem = Array.from(document.getElementById("tour-image").files || []);
@@ -810,6 +829,7 @@ import { firebaseConfig } from "./firebase-config.js";
       category: document.getElementById("tour-category").value,
       price: Number(document.getElementById("tour-price").value),
       priceMode: document.getElementById("tour-price-mode").value === "complete" ? "complete" : "person",
+      capacity: capacidade,
       description: document.getElementById("tour-description").value.trim(),
       duration: document.getElementById("tour-duration").value.trim(),
       image: imagemUrl,
@@ -831,6 +851,7 @@ import { firebaseConfig } from "./firebase-config.js";
         category: passeio.category,
         price: passeio.price,
         priceMode: passeio.priceMode,
+        capacity: passeio.capacity,
         description: passeio.description,
         duration: passeio.duration,
         image: passeio.image,
@@ -886,7 +907,7 @@ import { firebaseConfig } from "./firebase-config.js";
     area.innerHTML = passeios.map(function (passeio) {
       return '<div class="managed-tour"><div><strong>' + escaparHtml(passeio.name) + '</strong><span>' +
         escaparHtml(passeio.destination) + " · " + escaparHtml(nomeCategoria(passeio.category)) + " · " + escaparHtml(formatarMoeda(passeio.price)) +
-        " · " + escaparHtml(rotuloPreco(passeio)) +
+        " · " + escaparHtml(rotuloPreco(passeio)) + " · Até " + capacidadePasseio(passeio) + " pessoas" +
         '</span></div><div><button class="table-action" type="button" data-action="edit-tour" data-id="' + escaparHtml(passeio.id) + '">Editar</button>' +
         '<button class="table-action danger" type="button" data-action="delete-tour" data-id="' + escaparHtml(passeio.id) + '">Excluir</button></div></div>';
     }).join("");
@@ -905,6 +926,7 @@ import { firebaseConfig } from "./firebase-config.js";
       document.getElementById("tour-category").value = passeio.category;
       document.getElementById("tour-price").value = passeio.price;
       document.getElementById("tour-price-mode").value = modoPreco(passeio);
+      document.getElementById("tour-capacity").value = String(capacidadePasseio(passeio));
       document.getElementById("tour-description").value = passeio.description;
       document.getElementById("tour-duration").value = passeio.duration || "Consulte a duração";
       document.getElementById("tour-image-alt").value = passeio.imageAlt || "";
