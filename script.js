@@ -159,21 +159,83 @@ import { firebaseConfig } from "./firebase-config.js";
     return prefixo + "-" + Date.now() + "-" + Math.floor(Math.random() * 1000000);
   }
 
-  function lerImagemComoDataUrl(arquivo) {
+  function carregarImagem(arquivo) {
+    return new Promise(function (resolver, rejeitar) {
+      if (typeof window.createImageBitmap === "function") {
+        window.createImageBitmap(arquivo).then(resolver, rejeitar);
+        return;
+      }
+      var url = URL.createObjectURL(arquivo);
+      var imagem = new Image();
+      imagem.onload = function () {
+        URL.revokeObjectURL(url);
+        resolver(imagem);
+      };
+      imagem.onerror = function () {
+        URL.revokeObjectURL(url);
+        rejeitar(new Error("O navegador não conseguiu abrir uma das imagens."));
+      };
+      imagem.src = url;
+    });
+  }
+
+  function blobComoDataUrl(blob) {
     return new Promise(function (resolver, rejeitar) {
       var leitor = new FileReader();
       leitor.addEventListener("load", function () {
         if (typeof leitor.result !== "string") {
-          rejeitar(new Error("O conteúdo da imagem não pôde ser lido."));
+          rejeitar(new Error("Não foi possível preparar a imagem para salvar."));
           return;
         }
         resolver(leitor.result);
       });
       leitor.addEventListener("error", function () {
-        rejeitar(leitor.error || new Error("Falha ao ler o arquivo de imagem."));
+        rejeitar(leitor.error || new Error("Não foi possível ler a imagem."));
       });
-      leitor.readAsDataURL(arquivo);
+      leitor.readAsDataURL(blob);
     });
+  }
+
+  async function comprimirImagem(arquivo, limiteCaracteres) {
+    var imagem = await carregarImagem(arquivo);
+    var larguraOriginal = imagem.width || imagem.naturalWidth;
+    var alturaOriginal = imagem.height || imagem.naturalHeight;
+    if (!larguraOriginal || !alturaOriginal) {
+      throw new Error("Uma das imagens selecionadas não pôde ser decodificada.");
+    }
+    var escala = Math.min(1, 1920 / Math.max(larguraOriginal, alturaOriginal));
+    var canvas = document.createElement("canvas");
+    var contexto = canvas.getContext("2d");
+    if (!contexto || typeof canvas.toBlob !== "function") {
+      throw new Error("Este navegador não oferece suporte à compactação de imagens.");
+    }
+    var qualidade = 0.86;
+    try {
+      for (var tentativa = 0; tentativa < 40; tentativa++) {
+        canvas.width = Math.max(1, Math.round(larguraOriginal * escala));
+        canvas.height = Math.max(1, Math.round(alturaOriginal * escala));
+        contexto.drawImage(imagem, 0, 0, canvas.width, canvas.height);
+        var blob = await new Promise(function (resolver) {
+          canvas.toBlob(resolver, "image/webp", qualidade);
+        });
+        if (!blob) throw new Error("Não foi possível compactar uma das imagens.");
+        var tamanhoDataUrl = ("data:" + blob.type + ";base64,").length + Math.ceil(blob.size / 3) * 4;
+        if (tamanhoDataUrl <= limiteCaracteres) {
+          return await blobComoDataUrl(blob);
+        }
+        if (qualidade > 0.46) {
+          qualidade = Math.max(0.46, qualidade - 0.1);
+        } else {
+          escala *= 0.8;
+          qualidade = 0.86;
+        }
+      }
+      throw new Error("Não foi possível compactar uma imagem o suficiente para salvar o passeio.");
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+      if (typeof imagem.close === "function") imagem.close();
+    }
   }
 
   /* Traduz o nome das categorias para os textos exibidos nos cartões. */
@@ -206,7 +268,8 @@ import { firebaseConfig } from "./firebase-config.js";
 
   /* Define uma imagem padrão caso um passeio cadastrado não tenha fotografia própria. */
   function imagemDoPasseio(passeio) {
-    return passeio.image || "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=900&q=85";
+    return passeio.image || (Array.isArray(passeio.images) && passeio.images[0]) ||
+      "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=900&q=85";
   }
 
   function imagensDoPasseio(passeio) {
@@ -683,22 +746,57 @@ import { firebaseConfig } from "./firebase-config.js";
         exibirErro(storageWarning, "Selecione apenas arquivos de imagem válidos.", new Error("Formato de imagem inválido"));
         return;
       }
-      if (arquivoImagem.size > 250 * 1024) {
-        exibirErro(storageWarning, "Cada imagem deve ter no máximo 250 KB.", new Error("Imagem muito grande"));
-        return;
-      }
     }
-    var novasImagens = [];
+    var candidatosImagem = [];
     try {
+      for (var indiceExistenteImagem = 0; indiceExistenteImagem < imagensExistentes.length; indiceExistenteImagem++) {
+        var imagemExistente = imagensExistentes[indiceExistenteImagem];
+        if (imagemExistente.indexOf("data:image/") === 0) {
+          var respostaImagem = await fetch(imagemExistente);
+          if (!respostaImagem.ok) throw new Error("Não foi possível migrar uma imagem existente.");
+          candidatosImagem.push({ arquivo: await respostaImagem.blob() });
+        } else {
+          candidatosImagem.push({ url: imagemExistente });
+        }
+      }
       for (var indiceNova = 0; indiceNova < arquivosImagem.length; indiceNova++) {
-        novasImagens.push(await lerImagemComoDataUrl(arquivosImagem[indiceNova]));
+        candidatosImagem.push({ arquivo: arquivosImagem[indiceNova] });
       }
     } catch (erro) {
-      exibirErro(storageWarning, "Não foi possível ler uma das imagens selecionadas.", erro);
+      exibirErro(storageWarning, "Não foi possível preparar as imagens para salvar.", erro);
       return;
     }
-    var imagens = novasImagens.length ? imagensExistentes.concat(novasImagens) : imagensExistentes;
-    var imagemUrl = imagens.length ? imagens[0] : "";
+    var limiteTotalImagens = 700000;
+    var caracteresFixos = candidatosImagem.reduce(function (total, candidato) {
+      return total + (candidato.url ? candidato.url.length : 0);
+    }, 0);
+    var imagensParaComprimir = candidatosImagem.filter(function (candidato) { return candidato.arquivo; });
+    var caracteresRestantes = limiteTotalImagens - caracteresFixos;
+    if (caracteresRestantes < 0) {
+      exibirErro(storageWarning, "Os endereços das imagens existentes são grandes demais para salvar este passeio.", new Error("Limite de dados do Firestore excedido"));
+      return;
+    }
+    var imagens = [];
+    var indiceParaComprimir = 0;
+    try {
+      for (var indiceCandidato = 0; indiceCandidato < candidatosImagem.length; indiceCandidato++) {
+        var candidato = candidatosImagem[indiceCandidato];
+        if (candidato.url) {
+          imagens.push(candidato.url);
+          continue;
+        }
+        var imagensRestantes = imagensParaComprimir.length - indiceParaComprimir;
+        var limiteImagem = Math.floor(caracteresRestantes / imagensRestantes);
+        var imagemCompactada = await comprimirImagem(candidato.arquivo, limiteImagem);
+        imagens.push(imagemCompactada);
+        caracteresRestantes -= imagemCompactada.length;
+        indiceParaComprimir++;
+      }
+    } catch (erro) {
+      exibirErro(storageWarning, "Não foi possível compactar as imagens para salvar o passeio.", erro);
+      return;
+    }
+    var imagemUrl = "";
     var servicosInclusos = normalizarServicosInclusos(
       Array.from(includedServicesContainer.querySelectorAll(".included-service-input")).map(function (campo) {
         return campo.value;
@@ -824,10 +922,11 @@ import { firebaseConfig } from "./firebase-config.js";
       if (!window.confirm("Deseja excluir o passeio \"" + passeio.name + "\" do catálogo compartilhado?")) return;
       try {
         await deleteDoc(doc(db, "tours", passeio.id));
-        storageWarning.textContent = "Passeio excluído com sucesso.";
       } catch (erro) {
         exibirErro(storageWarning, "Não foi possível excluir o passeio. Verifique as permissões do administrador.", erro);
+        return;
       }
+      storageWarning.textContent = "Passeio excluído com sucesso.";
     }
   });
 
