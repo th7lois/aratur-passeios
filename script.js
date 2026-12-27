@@ -469,6 +469,10 @@ import { firebaseConfig } from "./firebase-config.js";
       return "<li>" + escaparHtml(servico) + "</li>";
     }).join("");
 
+    var camposFormulario = document.querySelectorAll("#booking-form input[required], #booking-form input[name='guests']");
+    camposFormulario.forEach(function (campo) {
+      campo.disabled = mostrarDetalhes;
+    });
     document.querySelector(".form-grid").hidden = mostrarDetalhes;
     document.getElementById("price-summary").hidden = mostrarDetalhes;
     document.querySelector(".form-hint").hidden = mostrarDetalhes;
@@ -480,7 +484,9 @@ import { firebaseConfig } from "./firebase-config.js";
     campoPessoas.value = "1";
     document.getElementById("booking-status").textContent = "";
     atualizarResumoPreco();
-    bookingDialog.showModal();
+    if (!bookingDialog.open) {
+      bookingDialog.showModal();
+    }
   }
 
   /* Apresenta um recibo da solicitação sem sugerir que houve pagamento confirmado. */
