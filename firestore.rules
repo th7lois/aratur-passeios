@@ -32,9 +32,11 @@ service cloud.firestore {
         && request.resource.data.destinationKey in ['maragogi', 'japaratinga', 'sao-miguel', 'outros']
         && request.resource.data.category in ['mar', 'aventura', 'cultura']
         && request.resource.data.price is number
-        && request.resource.data.price >= 1
+        && (request.resource.data.price >= 1
+          || (request.resource.data.price == 0
+            && request.resource.data.get('priceMode', 'person') == 'consult'))
         && (!request.resource.data.keys().hasAny(['priceMode'])
-          || request.resource.data.priceMode in ['person', 'complete'])
+          || request.resource.data.priceMode in ['person', 'complete', 'consult'])
         && (!request.resource.data.keys().hasAny(['capacity'])
           || (request.resource.data.capacity is int
             && request.resource.data.capacity >= 1
@@ -62,9 +64,11 @@ service cloud.firestore {
         let guests = request.resource.data.get('guests', 1);
         let priceMode = tour.data.get('priceMode', 'person');
         let capacity = tour.data.get('capacity', 30);
-        let totalEsperado = priceMode == 'complete'
-          ? tour.data.price
-          : tour.data.price * guests;
+        let totalEsperado = priceMode == 'consult'
+          ? 0
+          : (priceMode == 'complete'
+            ? tour.data.price
+            : tour.data.price * guests);
         return request.resource.data.keys().hasAll([
             'customerName', 'tourId', 'tourName', 'date', 'dateTimestamp', 'guests',
             'total', 'deposit', 'status', 'createdAt'
@@ -83,7 +87,7 @@ service cloud.firestore {
               && request.resource.data.tourPrice >= tour.data.price - 0.01
               && request.resource.data.tourPrice <= tour.data.price + 0.01))
           && (!request.resource.data.keys().hasAny(['priceMode'])
-            || (request.resource.data.priceMode in ['person', 'complete']
+            || (request.resource.data.priceMode in ['person', 'complete', 'consult']
               && request.resource.data.priceMode == priceMode))
           && request.resource.data.date is string
           && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')

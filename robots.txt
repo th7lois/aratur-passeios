@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://araturecoturismo.web.app/sitemap.xml
+Sitemap: https://araturpasseios.com.br/sitemap.xml

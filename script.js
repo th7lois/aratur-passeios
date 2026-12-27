@@ -259,11 +259,17 @@ import { firebaseConfig } from "./firebase-config.js";
   }
 
   function modoPreco(passeio) {
-    return passeio && passeio.priceMode === "complete" ? "complete" : "person";
+    if (!passeio) return "person";
+    if (passeio.priceMode === "consult") return "consult";
+    if (passeio.priceMode === "complete") return "complete";
+    return "person";
   }
 
   function rotuloPreco(passeio) {
-    return modoPreco(passeio) === "complete" ? "preço completo" : "por pessoa";
+    var modo = modoPreco(passeio);
+    if (modo === "complete") return "preço completo";
+    if (modo === "consult") return "valor a consultar";
+    return "por pessoa";
   }
 
   function capacidadePasseio(passeio) {
@@ -295,6 +301,9 @@ import { firebaseConfig } from "./firebase-config.js";
     });
     experienceGrid.innerHTML = filtrados.map(function (passeio) {
       var descriptionId = "experience-description-" + passeio.id;
+      var precoExibido = modoPreco(passeio) === "consult"
+        ? "<strong>Valor a consultar</strong><span>com a equipe</span>"
+        : "<strong>" + formatarMoeda(passeio.price) + "</strong><span>" + escaparHtml(rotuloPreco(passeio)) + "</span>";
       return '<article class="experience-card" data-action="details" data-id="' + escaparHtml(passeio.id) + '">' +
         '<div class="experience-photo"><img src="' + escaparHtml(imagemDoPasseio(passeio)) + '" alt="' + escaparHtml(passeio.imageAlt || passeio.name) + '" loading="lazy">' +
         '<span class="experience-tag">' + escaparHtml(nomeCategoria(passeio.category)) + '</span></div>' +
@@ -303,7 +312,7 @@ import { firebaseConfig } from "./firebase-config.js";
         escaparHtml(passeio.description) + '</p><button class="experience-description-toggle" type="button" data-action="toggle-description" aria-expanded="false" aria-controls="' +
         escaparHtml(descriptionId) + '" hidden>Ver mais</button></div>' +
         '<div class="experience-meta"><span>' + escaparHtml(passeio.destination) + '</span><span>' + escaparHtml(passeio.duration || "Consulte a duração") + '</span></div>' +
-        '<div class="experience-price"><strong>' + formatarMoeda(passeio.price) + '</strong><span>' + escaparHtml(rotuloPreco(passeio)) + '</span></div>' +
+        '<div class="experience-price">' + precoExibido + '</div>' +
         '<div class="card-actions"><button class="button button-secondary" type="button" data-action="details" data-id="' + escaparHtml(passeio.id) + '">Ver detalhes</button>' +
         '<button class="button" type="button" data-action="book" data-id="' + escaparHtml(passeio.id) + '">Reservar</button></div></div></article>';
     }).join("");
@@ -326,6 +335,11 @@ import { firebaseConfig } from "./firebase-config.js";
   /* Atualiza o resumo do preço e do sinal estimado ao alterar a quantidade de pessoas. */
   function atualizarResumoPreco() {
     if (!passeioSelecionado) return;
+    if (modoPreco(passeioSelecionado) === "consult") {
+      document.getElementById("price-summary").innerHTML =
+        "<strong>Valor a consultar com a equipe</strong><br>O total e o sinal serão informados na confirmação.";
+      return;
+    }
     var quantidade = Math.max(1, Number(document.getElementById("booking-guests").value) || 1);
     var completo = modoPreco(passeioSelecionado) === "complete";
     var total = completo ? Number(passeioSelecionado.price) : Number(passeioSelecionado.price) * quantidade;
@@ -350,8 +364,11 @@ import { firebaseConfig } from "./firebase-config.js";
     document.getElementById("booking-tour-id").value = passeio.id;
     document.getElementById("dialog-title").textContent = mostrarDetalhes ? passeio.name : "Reserve sua experiência";
     document.getElementById("dialog-eyebrow").textContent = mostrarDetalhes ? "Detalhes do passeio" : "Solicitação de reserva";
+    var resumoDialogo = modoPreco(passeio) === "consult"
+      ? "Valor a consultar"
+      : formatarMoeda(passeio.price) + " " + rotuloPreco(passeio);
     document.getElementById("dialog-tour").textContent = passeio.destination + " · " +
-      (passeio.duration || "duração a confirmar") + " · " + formatarMoeda(passeio.price) + " " + rotuloPreco(passeio);
+      (passeio.duration || "duração a confirmar") + " · " + resumoDialogo;
 
     var detalhes = document.getElementById("dialog-tour-details");
     var fatos = document.getElementById("dialog-tour-facts");
@@ -439,8 +456,11 @@ import { firebaseConfig } from "./firebase-config.js";
     var capacidade = capacidadePasseio(passeio);
     document.getElementById("dialog-tour-capacity").textContent =
       capacidade + (capacidade === 1 ? " pessoa" : " pessoas");
-    document.querySelector(".dialog-fact-price span").textContent = modoPreco(passeio) === "complete" ? "Preço completo" : "Valor por pessoa";
-    document.getElementById("dialog-tour-price").textContent = formatarMoeda(passeio.price);
+    var modo = modoPreco(passeio);
+    document.querySelector(".dialog-fact-price span").textContent =
+      modo === "complete" ? "Preço completo" : modo === "consult" ? "Preço" : "Valor por pessoa";
+    document.getElementById("dialog-tour-price").textContent =
+      modo === "consult" ? "A consultar" : formatarMoeda(passeio.price);
     var servicosInclusos = normalizarServicosInclusos(passeio.includedServices);
     var areaServicos = document.getElementById("dialog-tour-included-services");
     var listaServicos = document.getElementById("dialog-tour-included-list");
@@ -466,14 +486,17 @@ import { firebaseConfig } from "./firebase-config.js";
   /* Apresenta um recibo da solicitação sem sugerir que houve pagamento confirmado. */
   function mostrarComprovante(reserva) {
     reservaDoComprovante = reserva;
+    var valoresReserva = reserva.priceMode === "consult"
+      ? "<strong>Valor:</strong> a consultar com a equipe<br><strong>Sinal:</strong> a confirmar pela equipe<br>"
+      : "<strong>Valor total estimado:</strong> " + escaparHtml(formatarMoeda(reserva.total)) + "<br>" +
+        "<strong>Sinal estimado (30%):</strong> " + escaparHtml(formatarMoeda(reserva.deposit)) + "<br>";
     document.getElementById("receipt-content").innerHTML =
       "<strong>Protocolo:</strong> " + escaparHtml(reserva.id) + "<br>" +
       "<strong>Cliente:</strong> " + escaparHtml(reserva.customerName) + "<br>" +
       "<strong>Passeio:</strong> " + escaparHtml(reserva.tourName) + "<br>" +
       "<strong>Data desejada:</strong> " + escaparHtml(formatarDataBR(reserva.date)) + "<br>" +
       "<strong>Participantes:</strong> " + escaparHtml(reserva.guests) + "<br>" +
-      "<strong>Valor total estimado:</strong> " + escaparHtml(formatarMoeda(reserva.total)) + "<br>" +
-      "<strong>Sinal estimado (30%):</strong> " + escaparHtml(formatarMoeda(reserva.deposit)) + "<br>" +
+      valoresReserva +
       "<strong>Situação:</strong> solicitação aguardando confirmação";
     document.getElementById("receipt-status").textContent = "";
     receiptDialog.showModal();
@@ -488,6 +511,16 @@ import { firebaseConfig } from "./firebase-config.js";
   }
 
   function mensagemDaReserva(reserva) {
+    var resumoValores = reserva.priceMode === "consult"
+      ? "\nValor: a consultar com a equipe" +
+        "\nSinal: a confirmar pela equipe" +
+        "\nData desejada: " + formatarDataBR(reserva.date) +
+        "\nPessoas: " + reserva.guests
+      : "\n" + reserva.priceLabel + ": " + formatarMoeda(reserva.tourPrice) +
+        "\nData desejada: " + formatarDataBR(reserva.date) +
+        "\nPessoas: " + reserva.guests +
+        "\nTotal estimado: " + formatarMoeda(reserva.total) +
+        "\nSinal estimado (30%): " + formatarMoeda(reserva.deposit);
     return "Solicitação de reserva - Aratur Ecoturismo" +
       "\nProtocolo: " + reserva.id +
       "\nCliente: " + reserva.customerName +
@@ -495,11 +528,7 @@ import { firebaseConfig } from "./firebase-config.js";
       "\nDestino: " + reserva.tourDestination +
       "\nDetalhes do passeio: " + reserva.tourDescription +
       "\nDuração: " + reserva.tourDuration +
-      "\n" + reserva.priceLabel + ": " + formatarMoeda(reserva.tourPrice) +
-      "\nData desejada: " + formatarDataBR(reserva.date) +
-      "\nPessoas: " + reserva.guests +
-      "\nTotal estimado: " + formatarMoeda(reserva.total) +
-      "\nSinal estimado (30%): " + formatarMoeda(reserva.deposit) +
+      resumoValores +
       "\nAguardando confirmação da equipe.";
   }
 
@@ -582,8 +611,10 @@ import { firebaseConfig } from "./firebase-config.js";
       return;
     }
 
-    var completo = modoPreco(passeio) === "complete";
-    var total = completo ? Number(passeio.price) : Number(passeio.price) * quantidade;
+    var modo = modoPreco(passeio);
+    var completo = modo === "complete";
+    var consultar = modo === "consult";
+    var total = consultar ? 0 : (completo ? Number(passeio.price) : Number(passeio.price) * quantidade);
     var reserva = {
       customerName: nomeCliente,
       tourId: passeio.id,
@@ -591,14 +622,14 @@ import { firebaseConfig } from "./firebase-config.js";
       tourDestination: passeio.destination,
       tourDescription: passeio.description,
       tourDuration: passeio.duration || "Duração a confirmar",
-      tourPrice: Number(passeio.price),
-      priceMode: completo ? "complete" : "person",
-      priceLabel: completo ? "Preço completo" : "Valor por pessoa",
+      tourPrice: consultar ? 0 : Number(passeio.price),
+      priceMode: modo,
+      priceLabel: consultar ? "Valor a consultar" : (completo ? "Preço completo" : "Valor por pessoa"),
       date: dataDesejada,
       dateTimestamp: Timestamp.fromDate(new Date(dataDesejada + "T23:59:59")),
       guests: quantidade,
       total: total,
-      deposit: total * 0.3,
+      deposit: consultar ? 0 : total * 0.3,
       status: "Aguardando confirmação",
       createdAt: new Date().toISOString()
     };
@@ -687,6 +718,24 @@ import { firebaseConfig } from "./firebase-config.js";
   var tourIdInput = document.getElementById("tour-id");
   var cancelTourEdit = document.getElementById("cancel-tour-edit");
   var includedServicesContainer = document.getElementById("tour-included-services");
+  var tourImageManager = document.getElementById("tour-image-manager");
+  var imagensEditadas = [];
+
+  function renderizarImagensEditadas() {
+    tourImageManager.hidden = !imagensEditadas.length;
+    tourImageManager.innerHTML = imagensEditadas.map(function (imagem, indice) {
+      return '<div class="tour-image-item"><img src="' + escaparHtml(imagem) + '" alt="Foto atual ' + (indice + 1) +
+        '"><button class="included-service-remove" type="button" data-image-index="' + indice +
+        '" aria-label="Remover foto ' + (indice + 1) + '">Remover foto</button></div>';
+    }).join("");
+  }
+
+  tourImageManager.addEventListener("click", function (evento) {
+    var botao = evento.target.closest("button[data-image-index]");
+    if (!botao) return;
+    imagensEditadas.splice(Number(botao.dataset.imageIndex), 1);
+    renderizarImagensEditadas();
+  });
 
   function normalizarServicosInclusos(valor) {
     if (!Array.isArray(valor)) return [];
@@ -726,14 +775,28 @@ import { firebaseConfig } from "./firebase-config.js";
     adicionarCampoServicoIncluso("");
   });
 
+  function atualizarCampoPrecoPasseio() {
+    var modo = document.getElementById("tour-price-mode").value;
+    var campoPreco = document.getElementById("tour-price");
+    var consultar = modo === "consult";
+    campoPreco.disabled = consultar;
+    campoPreco.required = !consultar;
+    campoPreco.closest("label").hidden = consultar;
+  }
+
+  document.getElementById("tour-price-mode").addEventListener("change", atualizarCampoPrecoPasseio);
+
   function limparFormularioPasseio() {
     tourForm.reset();
     tourIdInput.value = "";
     document.getElementById("tour-price-mode").value = "person";
+    atualizarCampoPrecoPasseio();
     document.getElementById("tour-capacity").value = "30";
     document.getElementById("tour-duration").value = "Consulte a duração";
     document.getElementById("tour-image").value = "";
     document.getElementById("tour-image-alt").value = "";
+    imagensEditadas = [];
+    renderizarImagensEditadas();
     includedServicesContainer.innerHTML = "";
     adicionarCampoServicoIncluso("");
     document.getElementById("tour-form-title").textContent = "Cadastrar passeio";
@@ -762,11 +825,7 @@ import { firebaseConfig } from "./firebase-config.js";
     var arquivosImagem = Array.from(document.getElementById("tour-image").files || []);
     var imagensExistentes = [];
     if (existente) {
-      if (Array.isArray(existente.images) && existente.images.length) {
-        imagensExistentes = existente.images.filter(function (imagem) { return typeof imagem === "string" && imagem; });
-      } else if (existente.image) {
-        imagensExistentes = [existente.image];
-      }
+      imagensExistentes = imagensEditadas.slice();
     }
     if (arquivosImagem.length > 3) {
       exibirErro(storageWarning, "Selecione no máximo 3 imagens por vez.", new Error("Quantidade de imagens excedida"));
@@ -838,14 +897,17 @@ import { firebaseConfig } from "./firebase-config.js";
         return campo.value;
       })
     );
+    var modoPrecoCadastro = document.getElementById("tour-price-mode").value;
+    var consultarPreco = modoPrecoCadastro === "consult";
+    var valorPreco = consultarPreco ? 0 : Number(document.getElementById("tour-price").value);
     var passeio = {
       id: id,
       name: document.getElementById("tour-name").value.trim(),
       destination: destino,
       destinationKey: destinoKey,
       category: document.getElementById("tour-category").value,
-      price: Number(document.getElementById("tour-price").value),
-      priceMode: document.getElementById("tour-price-mode").value === "complete" ? "complete" : "person",
+      price: valorPreco,
+      priceMode: consultarPreco ? "consult" : (modoPrecoCadastro === "complete" ? "complete" : "person"),
       capacity: capacidade,
       description: document.getElementById("tour-description").value.trim(),
       duration: document.getElementById("tour-duration").value.trim(),
@@ -855,7 +917,7 @@ import { firebaseConfig } from "./firebase-config.js";
       includedServices: servicosInclusos
     };
     if (!passeio.name || !passeio.destination || !passeio.description ||
-        !passeio.duration || !Number.isFinite(passeio.price) || passeio.price < 1) {
+        !passeio.duration || (!consultarPreco && (!Number.isFinite(passeio.price) || passeio.price < 1))) {
       exibirErro(storageWarning, "Preencha todos os campos obrigatórios corretamente.", new Error("Dados do passeio incompletos"));
       return;
     }
@@ -922,9 +984,12 @@ import { firebaseConfig } from "./firebase-config.js";
   function renderizarPasseiosGerenciados() {
     var area = document.getElementById("managed-tours");
     area.innerHTML = passeios.map(function (passeio) {
+      var precoGerenciado = modoPreco(passeio) === "consult"
+        ? "Valor a consultar"
+        : formatarMoeda(passeio.price) + " · " + rotuloPreco(passeio);
       return '<div class="managed-tour"><div><strong>' + escaparHtml(passeio.name) + '</strong><span>' +
-        escaparHtml(passeio.destination) + " · " + escaparHtml(nomeCategoria(passeio.category)) + " · " + escaparHtml(formatarMoeda(passeio.price)) +
-        " · " + escaparHtml(rotuloPreco(passeio)) + " · Até " + capacidadePasseio(passeio) + " pessoas" +
+        escaparHtml(passeio.destination) + " · " + escaparHtml(nomeCategoria(passeio.category)) + " · " + escaparHtml(precoGerenciado) +
+        " · Até " + capacidadePasseio(passeio) + " pessoas" +
         '</span></div><div><button class="table-action" type="button" data-action="edit-tour" data-id="' + escaparHtml(passeio.id) + '">Editar</button>' +
         '<button class="table-action danger" type="button" data-action="delete-tour" data-id="' + escaparHtml(passeio.id) + '">Excluir</button></div></div>';
     }).join("");
@@ -943,10 +1008,15 @@ import { firebaseConfig } from "./firebase-config.js";
       document.getElementById("tour-category").value = passeio.category;
       document.getElementById("tour-price").value = passeio.price;
       document.getElementById("tour-price-mode").value = modoPreco(passeio);
+      atualizarCampoPrecoPasseio();
       document.getElementById("tour-capacity").value = String(capacidadePasseio(passeio));
       document.getElementById("tour-description").value = passeio.description;
       document.getElementById("tour-duration").value = passeio.duration || "Consulte a duração";
       document.getElementById("tour-image-alt").value = passeio.imageAlt || "";
+      imagensEditadas = Array.isArray(passeio.images) && passeio.images.length
+        ? passeio.images.filter(function (imagem) { return typeof imagem === "string" && imagem; })
+        : passeio.image ? [passeio.image] : [];
+      renderizarImagensEditadas();
       includedServicesContainer.innerHTML = "";
       var servicosInclusos = normalizarServicosInclusos(passeio.includedServices);
       if (!servicosInclusos.length) {
