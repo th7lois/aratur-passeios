@@ -81,17 +81,13 @@ import { firebaseConfig } from "./firebase-config.js";
   var bookingStatus = document.getElementById("booking-status");
   var receiptStatus = document.getElementById("receipt-status");
   var dateInput = document.getElementById("booking-date");
+  var timeInput = document.getElementById("booking-time");
 
-  dateInput.addEventListener("input", function () {
-    var digitos = dateInput.value.replace(/\D/g, "").slice(0, 8);
-    var formatado = digitos;
-    if (digitos.length > 2) {
-      formatado = digitos.slice(0, 2) + "/" + digitos.slice(2);
-    }
-    if (digitos.length > 4) {
-      formatado = digitos.slice(0, 2) + "/" + digitos.slice(2, 4) + "/" + digitos.slice(4);
-    }
-    dateInput.value = formatado;
+  timeInput.addEventListener("input", function () {
+    var digitos = timeInput.value.replace(/\D/g, "").slice(0, 4);
+    timeInput.value = digitos.length > 2
+      ? digitos.slice(0, 2) + ":" + digitos.slice(2)
+      : digitos;
   });
 
   var passeios = [];
@@ -122,20 +118,6 @@ import { firebaseConfig } from "./firebase-config.js";
   /* Exibe preços em reais no padrão brasileiro. */
   function formatarMoeda(valor) {
     return Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-  }
-
-  function dataBRParaISO(valor) {
-    var partes = String(valor || "").trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-    if (!partes) return "";
-
-    var dia = Number(partes[1]);
-    var mes = Number(partes[2]);
-    var ano = Number(partes[3]);
-    var data = new Date(ano, mes - 1, dia);
-    if (data.getFullYear() !== ano || data.getMonth() !== mes - 1 || data.getDate() !== dia) {
-      return "";
-    }
-    return ano + "-" + String(mes).padStart(2, "0") + "-" + String(dia).padStart(2, "0");
   }
 
   function obterDataLocalISO() {
@@ -361,6 +343,7 @@ import { firebaseConfig } from "./firebase-config.js";
     passeioSelecionado = passeio;
     detalhesEmExibicao = mostrarDetalhes;
     bookingDialog.dataset.details = mostrarDetalhes ? "true" : "false";
+    dateInput.min = obterDataLocalISO();
     document.getElementById("booking-tour-id").value = passeio.id;
     document.getElementById("dialog-title").textContent = mostrarDetalhes ? passeio.name : "Reserve sua experiência";
     document.getElementById("dialog-eyebrow").textContent = mostrarDetalhes ? "Detalhes do passeio" : "Solicitação de reserva";
@@ -469,7 +452,7 @@ import { firebaseConfig } from "./firebase-config.js";
       return "<li>" + escaparHtml(servico) + "</li>";
     }).join("");
 
-    var camposFormulario = document.querySelectorAll("#booking-form input[required], #booking-form input[name='guests']");
+    var camposFormulario = document.querySelectorAll("#booking-form .form-grid input, #booking-form .form-grid textarea");
     camposFormulario.forEach(function (campo) {
       campo.disabled = mostrarDetalhes;
     });
@@ -497,11 +480,14 @@ import { firebaseConfig } from "./firebase-config.js";
       : "<strong>Valor total estimado:</strong> " + escaparHtml(formatarMoeda(reserva.total)) + "<br>" +
         "<strong>Sinal estimado (30%):</strong> " + escaparHtml(formatarMoeda(reserva.deposit)) + "<br>";
     document.getElementById("receipt-content").innerHTML =
-      "<strong>Protocolo:</strong> " + escaparHtml(reserva.id) + "<br>" +
       "<strong>Cliente:</strong> " + escaparHtml(reserva.customerName) + "<br>" +
+      "<strong>WhatsApp:</strong> " + escaparHtml(reserva.customerPhone) + "<br>" +
       "<strong>Passeio:</strong> " + escaparHtml(reserva.tourName) + "<br>" +
       "<strong>Data desejada:</strong> " + escaparHtml(formatarDataBR(reserva.date)) + "<br>" +
+      "<strong>Horário desejado:</strong> " + escaparHtml(reserva.time) + "<br>" +
       "<strong>Participantes:</strong> " + escaparHtml(reserva.guests) + "<br>" +
+      (reserva.pickupLocation ? "<strong>Local de saída:</strong> " + escaparHtml(reserva.pickupLocation) + "<br>" : "") +
+      (reserva.notes ? "<strong>Observações:</strong> " + escaparHtml(reserva.notes) + "<br>" : "") +
       valoresReserva +
       "<strong>Situação:</strong> solicitação aguardando confirmação";
     document.getElementById("receipt-status").textContent = "";
@@ -521,19 +507,23 @@ import { firebaseConfig } from "./firebase-config.js";
       ? "\nValor: a consultar com a equipe" +
         "\nSinal: a confirmar pela equipe" +
         "\nData desejada: " + formatarDataBR(reserva.date) +
+        "\nHorário desejado: " + reserva.time +
         "\nPessoas: " + reserva.guests
       : "\n" + reserva.priceLabel + ": " + formatarMoeda(reserva.tourPrice) +
         "\nData desejada: " + formatarDataBR(reserva.date) +
+        "\nHorário desejado: " + reserva.time +
         "\nPessoas: " + reserva.guests +
         "\nTotal estimado: " + formatarMoeda(reserva.total) +
         "\nSinal estimado (30%): " + formatarMoeda(reserva.deposit);
     return "Solicitação de reserva - Aratur Ecoturismo" +
-      "\nProtocolo: " + reserva.id +
       "\nCliente: " + reserva.customerName +
+      "\nWhatsApp: " + reserva.customerPhone +
       "\nPasseio: " + reserva.tourName +
       "\nDestino: " + reserva.tourDestination +
       "\nDetalhes do passeio: " + reserva.tourDescription +
       "\nDuração: " + reserva.tourDuration +
+      (reserva.pickupLocation ? "\nLocal de saída: " + reserva.pickupLocation : "") +
+      (reserva.notes ? "\nObservações: " + reserva.notes : "") +
       resumoValores +
       "\nAguardando confirmação da equipe.";
   }
@@ -606,14 +596,18 @@ import { firebaseConfig } from "./firebase-config.js";
     var passeio = encontrarPasseio(document.getElementById("booking-tour-id").value);
     var quantidade = Number(document.getElementById("booking-guests").value);
     var nomeCliente = document.getElementById("customer-name").value.trim();
-    var dataDigitada = document.getElementById("booking-date").value;
-    var dataDesejada = dataBRParaISO(dataDigitada);
+    var telefoneCliente = document.getElementById("customer-phone").value.trim();
+    var dataDesejada = dateInput.value;
+    var horarioDesejado = timeInput.value;
+    var localSaida = document.getElementById("pickup-location").value.trim();
+    var observacoes = document.getElementById("booking-notes").value.trim();
     var dataHoje = obterDataLocalISO();
     var capacidade = capacidadePasseio(passeio);
-    if (!nomeCliente || !passeio || !Number.isInteger(quantidade) || quantidade < 1 || quantidade > capacidade ||
-        !dataDesejada || dataDesejada < dataHoje) {
-      bookingStatus.textContent = "Preencha seu nome, revise a data e informe de 1 a " + capacidade + " " +
-        (capacidade === 1 ? "pessoa." : "pessoas.");
+    if (!nomeCliente || !telefoneCliente || !passeio || !Number.isInteger(quantidade) || quantidade < 1 ||
+        quantidade > capacidade || !dataDesejada || dataDesejada < dataHoje ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(horarioDesejado)) {
+      bookingStatus.textContent = "Preencha seus dados de contato, informe uma data e horário válidos e escolha de 1 a " +
+        capacidade + " " + (capacidade === 1 ? "pessoa." : "pessoas.");
       return;
     }
 
@@ -623,6 +617,7 @@ import { firebaseConfig } from "./firebase-config.js";
     var total = consultar ? 0 : (completo ? Number(passeio.price) : Number(passeio.price) * quantidade);
     var reserva = {
       customerName: nomeCliente,
+      customerPhone: telefoneCliente,
       tourId: passeio.id,
       tourName: passeio.name,
       tourDestination: passeio.destination,
@@ -633,7 +628,10 @@ import { firebaseConfig } from "./firebase-config.js";
       priceLabel: consultar ? "Valor a consultar" : (completo ? "Preço completo" : "Valor por pessoa"),
       date: dataDesejada,
       dateTimestamp: Timestamp.fromDate(new Date(dataDesejada + "T23:59:59")),
+      time: horarioDesejado,
       guests: quantidade,
+      pickupLocation: localSaida,
+      notes: observacoes,
       total: total,
       deposit: consultar ? 0 : total * 0.3,
       status: "Aguardando confirmação",
@@ -647,19 +645,22 @@ import { firebaseConfig } from "./firebase-config.js";
     botaoEnvio.textContent = "Enviando...";
     bookingStatus.textContent = "Registrando solicitação...";
     try {
-      var referencia = await addDoc(collection(db, "bookings"), {
+      await addDoc(collection(db, "bookings"), {
         customerName: reserva.customerName,
+        customerPhone: reserva.customerPhone,
         tourId: reserva.tourId,
         tourName: reserva.tourName,
         date: reserva.date,
         dateTimestamp: reserva.dateTimestamp,
+        time: reserva.time,
         guests: reserva.guests,
+        pickupLocation: reserva.pickupLocation,
+        notes: reserva.notes,
         total: reserva.total,
         deposit: reserva.deposit,
         status: reserva.status,
         createdAt: serverTimestamp()
       });
-      reserva.id = referencia.id;
       sessionStorage.setItem("aratur-last-booking-at", String(Date.now()));
     } catch (erro) {
       if (janelaWhatsApp && !janelaWhatsApp.closed) janelaWhatsApp.close();

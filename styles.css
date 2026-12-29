@@ -222,8 +222,9 @@ td { color: #405a62; }
 .management-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
 .admin-form { display: grid; align-content: start; gap: 13px; padding: 19px; border: 1px solid var(--line); border-radius: 16px; background: white; }
 .admin-form label, .dialog-card label { display: grid; gap: 6px; color: #536f70; font-size: 11px; font-weight: 700; }
-.admin-form input, .admin-form select, .admin-form textarea, .dialog-card input { width: 100%; min-height: 40px; padding: 9px 11px; border: 1px solid #d5e5e1; border-radius: 10px; background: white; color: var(--ink); font-size: 12px; }
+.admin-form input, .admin-form select, .admin-form textarea, .dialog-card input, .dialog-card textarea { width: 100%; min-height: 40px; padding: 9px 11px; border: 1px solid #d5e5e1; border-radius: 10px; background: white; color: var(--ink); font-size: 12px; }
 .admin-form textarea { resize: vertical; }
+.dialog-card textarea { min-height: 82px; resize: vertical; }
 .admin-form .button { justify-self: start; min-height: 40px; }
 .tour-image-manager { display: flex; flex-wrap: wrap; gap: 10px; }
 .tour-image-manager[hidden] { display: none; }
@@ -340,6 +341,7 @@ footer { padding: 22px 0; background: #16464a; color: #d0e3df; font-size: 11px; 
 .dialog-included-services li::before { position: absolute; left: 0; color: var(--green); content: "✓"; font-weight: 900; }
 .dialog[data-details="true"] .dialog-submit { min-height: 50px; margin-top: 2px; box-shadow: 0 10px 22px rgba(0, 128, 128, .16); }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+.form-field-wide { grid-column: 1 / -1; }
 .owner-login-form { display: grid; gap: 14px; }
 .owner-login-form h2 { margin: 0 40px 3px 0; }
 .owner-login-form label { gap: 8px; }
